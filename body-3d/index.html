@@ -31,6 +31,8 @@ h1{position:absolute;left:24px;top:18px;margin:0;font-size:34px;line-height:1.05
 .seg button{min-height:38px;padding:0 12px;border-radius:7px;font-size:14px;font-weight:500;color:#cfe0dd;white-space:nowrap}
 .seg [aria-pressed=true]{background:#fff;color:#0b2324}
 #viewbar{position:absolute;left:24px;top:62px;display:flex;gap:8px;flex-wrap:wrap}.force{background:#e0a100e0}.big{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);margin-bottom:10px}.big button{min-height:48px;font-size:16px;font-weight:600;color:var(--mute)}.big [aria-pressed=true]{background:var(--red);color:#fff}h3{margin:22px 0 0;font-size:16px;font-weight:700}#free .chk{display:flex;gap:10px;align-items:center;min-height:44px;line-height:1.3}#free .chk input{width:22px;height:22px;flex:none;accent-color:var(--red)}
+#pad{position:absolute;right:14px;top:50%;transform:translateY(-62%);display:grid;gap:2px;padding:3px;border-radius:10px;background:#062021c9}#pad button{width:44px;height:44px;border-radius:7px;font-size:17px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}#pad button:active{background:#ffffff2e}
+#nearT{margin:12px 0 4px;font-size:14px;color:var(--mute)}#quick{display:grid;grid-template-columns:1fr 1fr;margin-top:12px;background:var(--soft)}#quick button{min-height:44px;color:var(--mute)}#quick [aria-pressed=true]{background:var(--ink);color:var(--bg)}#nearH{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--mute)}#near{background:var(--soft)}#near button{flex:1 1 auto;padding:0 4px;min-height:42px;color:var(--mute)}#near [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #dock{position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-direction:column;gap:10px}
 #opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #play{display:flex;gap:12px;align-items:center;padding:8px 14px 8px 8px;border-radius:12px;background:#062021c9}
@@ -78,6 +80,7 @@ details p{margin:0 0 10px}a{color:inherit}
 @media(max-width:820px){html,body{height:auto}main{display:block;height:auto}#stage{height:min(72vh,680px);height:min(72svh,680px);position:sticky;top:0;z-index:2}
  aside{overflow:visible;border:0;padding:14px 16px 28px}#card{margin-inline:-16px;padding-inline:16px}
  h1{font-size:24px;left:16px;top:14px}#viewbar{top:50px;left:10px;right:10px;flex-wrap:nowrap;gap:4px}#views{flex:1}#views button{flex:1 1 auto;padding:0 3px;min-height:36px;font-size:11.5px;white-space:nowrap}#full{min-height:36px;padding:0 6px;font-size:11.5px;white-space:nowrap}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
+ #pad{right:8px}#pad button{width:40px;height:40px}
  #play{padding:4px 10px 4px 5px}#go{width:40px;height:40px}#phase{width:7.4em;font-size:13px}#labels button{font-size:13px;padding:3px 6px}#stage{height:max(420px,58svh)}
  aside #layer{margin-top:10px;background:var(--soft)}aside #layer button{flex:1;color:var(--mute)}aside #layer [aria-pressed=true]{background:var(--ink);color:var(--bg)}aside #mass{margin-top:8px;height:44px;background:var(--soft)}}
 #tech ol{margin:8px 0 0;padding-left:22px}#tech li{margin:0 0 6px;font-size:15px;line-height:1.45}
@@ -93,6 +96,7 @@ details p{margin:0 0 10px}a{color:inherit}
   <div id="kF" hidden style="position:absolute;left:0;top:0"><button class="knob force" data-n="усилие" aria-label="Тащите, чтобы повернуть усилие"></button></div>
   <h1>Тело в движении</h1>
   <div id="viewbar"><div id="views" class="seg" role="group" aria-label="Ракурс"></div><div class="seg"><button id="full" aria-pressed="false">Всё тело</button></div></div>
+  <div id="pad" role="group" aria-label="Камера"><button data-m="up" aria-label="Камера выше">▲</button><button data-m="in" aria-label="Приблизить">＋</button><button data-m="out" aria-label="Отдалить">−</button><button data-m="down" aria-label="Камера ниже">▼</button></div>
   <div id="dock">
    <div id="opts">
     <div class="seg" id="color" role="group" aria-label="Что показывает цвет"></div>
@@ -106,6 +110,8 @@ details p{margin:0 0 10px}a{color:inherit}
  <aside>
   <div id="part" class="seg big" role="group" aria-label="Часть тела"></div>
   <div id="mode" class="seg" role="group" aria-label="Режим"><button data-m="ex">Упражнения</button><button data-m="free">Двигать самому</button></div>
+  <p id="nearT">Рассмотреть ближе</p><div id="near" class="seg" role="group" aria-label="Рассмотреть ближе"></div>
+  <p id="nearH">Или коснитесь места на теле дважды. Два пальца либо правая кнопка мыши двигают камеру, щипок либо колесо приближает.</p>
   <div id="ex"><div id="pickr"><button id="prev" aria-label="Предыдущее">‹</button><select id="exS" aria-label="Упражнение или поза"></select><button id="next" aria-label="Следующее">›</button></div><p id="tip"></p><div id="tech" hidden></div></div>
   <div id="free" hidden></div>
   <div id="card" hidden></div>
@@ -128,6 +134,7 @@ details p{margin:0 0 10px}a{color:inherit}
 <script src="lower/kin.js"></script>
 <script src="contact.js"></script>
 <script src="fit.js"></script>
+<script src="drag.js"></script>
 <script src="upper/data.js"></script>
 <script src="lower/data.js"></script>
 <script src="upper/part.js"></script>

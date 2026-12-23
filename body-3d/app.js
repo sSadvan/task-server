@@ -13,7 +13,7 @@ async function boot(saved) {
   const el = $('stage'), R = new T3.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.outputEncoding = T3.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor(0, 0); el.prepend(R.domElement);
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(30, 1, .5, 120), ctl = new T3.OrbitControls(cam, R.domElement);
-  ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 4; ctl.maxDistance = 58; ctl.enablePan = false;
+  ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 2.2; ctl.maxDistance = 58; ctl.screenSpacePanning = true;
   scene.add(new T3.HemisphereLight(0xd8ecea, 0x142c2c, .42), cam);
   const light = (c, i, x, y, z) => { const l = new T3.DirectionalLight(c, i); l.position.set(x, y, z); cam.add(l, l.target); l.target.position.set(0, 0, -20); return l; };
   const keyL = light(0xfff1e0, .84, -9, 13, 1); light(0xa9d8e8, .2, 14, 0, -6); const rim = light(0xd8fff6, .3, 6, 10, -44); rim.target.position.set(0, 0, -18);
@@ -151,18 +151,19 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   }
 
   // ---------- направление усилия
-  const toT = (v, lean) => qrot(qax([1, 0, 0], -lean * Kin.D), v), limbQ = (st, x) => Kin.qm(rootX(st.root).q, x[A.cfg.end].q);
+  const toT = (v, lean) => qrot(qax([1, 0, 0], -lean * Kin.D), v), limbQ = (st, x) => Kin.qm(rootX(st.root).q, x[A.limbSeg(S.F.at)].q);
   function effort(st) { // dirT — куда давит рука или нога, в системе корпуса
     const F = S.F, x = X, ln = st.root.lean, fx = A.effort(F, x, v => toT(v, ln)); let w = fx.world;
     if (F.load == 'auto') fx.dirT = norm(F.dt); else if (F.load == 'own') { if (F.fol && F.dl) F.dir = norm(qrot(limbQ(st, x), F.dl)); w = F.dir; }
     if (w) fx.dirT = toT(norm(w), ln); else if (!fx.dirT) fx.dirT = [0, 1, 0]; return fx;
   }
-  function setOwn(dir) { const F = S.F, k = F.load; if (k != 'own') F.src = k; F.load = 'own'; F.dir = norm(dir); F.dl = qrot(qinv(limbQ(cur, X)), F.dir); }
-  let endWas = null;
-  function follow() { // усилие поворачивается туда, куда двигается рука или нога
-    const F = S.F, x = A.rig.solve(A.freeState(F).P[0]), p = A.endPt(x), q = A.endPt2 && A.endPt2(x);
-    if (endWas && F.load == 'auto') { let d = sub(p, endWas[0]), l = len(d); if (l < 1 && q) { d = sub(q, endWas[1]); l = len(d); if (l > 1) F.at = 'ball'; } else if (l > 1) F.at = 'shin'; if (l > 1) { d = mul(d, 1 / l); const k = Math.min(1, l / 40), m = add(mul(F.dt, 1 - k), mul(d, k)); F.dt = len(m) > .15 ? norm(m) : d; } }
-    endWas = [p, q];
+  function setOwn(dir) { const F = S.F, k = F.load; if (k != 'own') { F.src = k; if (k != 'auto') F.at = A.held('kW'); } F.load = 'own'; F.dir = norm(dir); F.dl = qrot(qinv(limbQ(cur, X)), F.dir); }
+  // «Туда, куда двигаю»: за точкой, которую тащат, тянется невидимая верёвка, усилие смотрит вдоль неё. Локоть и кисть поэтому не путаются.
+  let tail = null; const ROPE = 28;
+  function hook(k) { const F = S.F; if (F.load != 'auto') return; const at = A.held(k); if (tail && F.at == at) return; F.at = at; tail = sub(A.pin[at](A.rig.solve(A.freeState(F).P[0])), mul(norm(F.dt), ROPE)); calc = dirty = true; }
+  function follow() {
+    const F = S.F; if (F.load != 'auto') return; const p = A.pin[F.at](A.rig.solve(A.freeState(F).P[0])); if (!tail) tail = sub(p, mul(norm(F.dt), ROPE));
+    const d = sub(p, tail), l = len(d); if (l > ROPE * .4) F.dt = mul(d, 1 / l); if (l > ROPE) tail = sub(p, mul(F.dt, ROPE));
   }
 
   // ---------- упражнения
@@ -175,7 +176,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   function setEx(id) {
     const E = A.E = A.EX.find(e => e.id == id) || A.EX[0]; S.ex[S.part] = E.id; if (A.pathOf != E.id) { A.path = A.mk(E); A.pathOf = E.id; }
     prof = []; for (let i = 0; i <= 12; i++) prof.push(A.rig.byMuscle(A.rig.lengths(A.rig.solve(A.path[i * 2].P[0]))));
-    mark(); S.hide = E.hide || []; paint(); setView(E.view); buildList(); drawEx(); dirty = true;
+    mark(); S.hide = E.hide || []; paint(); setView(E.view); if (near) look(near); buildList(); drawEx(); dirty = true;
   }
   const slope = (i, p) => { const k = clamp(Math.floor(p * 12), 0, 11); return prof[0][i] ? (prof[k + 1][i] - prof[k][i]) * 12 / prof[0][i] : 0; };
 
@@ -192,15 +193,15 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     fd = clamp(Math.max((b[1] - b[0]) / 100 / HI / use, b[2] / 50 / HI / cam.aspect) + (b[2] > 400 ? 2 : 1), 12, 58); return new T3.Vector3(0, (b[0] + b[1]) / 200 - sh(fd), b[3] / 100);
   }
   function setView(k, now) {
-    vw = k; const [, az, up] = VW[k], a = az * Kin.D, ln = stNow().root.lean, e = A.camUp(k, ln, up) * Kin.D, t = aim(a);
+    vw = k; mine = false; spot = null; const [, az, up] = VW[k], a = az * Kin.D, ln = stNow().root.lean, e = A.camUp(k, ln, up) * Kin.D, t = aim(a);
     const p = new T3.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(fd).add(t);
     if (now || calm) { fly = null; cam.position.copy(p); ctl.target.copy(t); ctl.update(); } else fly = { p, t, s: performance.now(), p0: cam.position.clone(), t0: ctl.target.clone() };
     press('views', k); dirty = true;
   }
   const eyeC = new T3.PerspectiveCamera();
   function keepIn() { // после движения отодвигает камеру, чтобы рука или нога со стрелкой не ушли за край сцены; ракурс не меняется
-    if (S.mode != 'free' || !X || fly) return; const W = el.clientWidth, H = el.clientHeight, rx = rootX(cur.root), pts = [app(rx, A.pts.kE(X)), app(rx, A.pts.kW(X))]; if (arrow.visible) pts.push(A.tip);
-    const L = 34, Rr = W - 34, Tp = small.matches ? 112 : 132, B = H - $('dock').offsetHeight - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
+    if (S.mode != 'free' || !X || fly || mine || held) return; const W = el.clientWidth, H = el.clientHeight, rx = rootX(cur.root), pts = [app(rx, A.pts.kE(X)), app(rx, A.pts.kW(X))]; if (arrow.visible) pts.push(A.tip);
+    const L = 34, Rr = W - (small.matches ? 72 : 88), Tp = small.matches ? 112 : 132, B = H - $('dock').offsetHeight - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
     eyeC.copy(cam); let t = body.clone();
     for (let i = 0; i < 24; i++) {
       const k = 1 + i * .05, D = dir.length() * k, u = D * HI / H; t.copy(body);
@@ -212,14 +213,44 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       }
     }
   }
-  ctl.addEventListener('start', () => { fly = null; press('views', ''); }); ctl.addEventListener('change', () => dirty = true);
+  // Свободная камера: правая кнопка или два пальца двигают, колесо приближает к курсору, двойное касание — к точке на теле.
+  // mine — человек сам выбрал место: камера больше не подстраивается; spot — за какой точкой тела она едет в упражнении.
+  let mine = false, spot = null, near = null; const lo = new T3.Vector3(-9, -.3, -13), hi = new T3.Vector3(9, 23, 13), tv = new T3.Vector3(), was = { d: 0, t: new T3.Vector3() };
+  const shift = v => { cam.position.add(v); ctl.target.add(v); dirty = true; };
+  const own = () => { mine = true; fly = null; press('views', ''); };
+  const spotAt = () => { const x = A.XX[spot.h] || X, p = app(x[spot.i], spot.p); return V(app(rootX(cur.root), [spot.h ? -p[0] : p[0], p[1], p[2]])).multiplyScalar(.01); };
+  function track() { // точка тела уехала — камера едет за ней
+    if (!spot) return; const p = spotAt(), d = tv.copy(p).sub(spot.w); spot.w = p; if (S.mode != 'ex' || d.lengthSq() < 1e-8) return;
+    if (fly) { for (const k of ['p', 't']) fly[k].add(d); } else shift(d);
+  }
+  function focus(sp, dist, view) { // подлетает к точке тела; ракурс прежний, если не задан другой
+    spot = sp; spot.w = spotAt(); mine = true; const dir = cam.position.clone().sub(ctl.target).normalize(); if (fly) dir.copy(fly.p).sub(fly.t).normalize();
+    if (view) { const [, az, up] = VW[view], a = az * Kin.D, e = A.camUp(view, stNow().root.lean, up) * Kin.D; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); press('views', view); }
+    const t = spot.w.clone(), p = t.clone().addScaledVector(dir, dist); if (calm) { fly = null; cam.position.copy(p); ctl.target.copy(t); } else fly = { p, t, s: performance.now(), p0: cam.position.clone(), t0: ctl.target.clone() }; dirty = true;
+  }
+  function look(k) { const [, i, p, view] = A.cfg.near[k]; near = k; press('near', k); focus({ h: 0, i, p: typeof p == 'string' ? A.J[p] : p }, 8.5 / Math.min(1, cam.aspect), view); }
+  function nudge(k, q) { // q — доля шага
+    own(); if (k == 'in' || k == 'out') { const v = cam.position.clone().sub(ctl.target), l = v.length(), n = clamp(l * Math.exp((k == 'in' ? -.35 : .35) * q), ctl.minDistance, ctl.maxDistance); cam.position.copy(ctl.target).addScaledVector(v, n / l); dirty = true; return; }
+    const m = cam.matrixWorld.elements, x = k == 'left' ? -1 : k == 'right' ? 1 : 0, y = k == 'up' ? 1 : k == 'down' ? -1 : 0, l = cam.position.distanceTo(ctl.target) * HI * .16 * q; shift(new T3.Vector3(m[0] * x + m[4] * y, m[1] * x + m[5] * y, m[2] * x + m[6] * y).multiplyScalar(l));
+  }
+  const fence = () => { tv.copy(ctl.target).clamp(lo, hi).sub(ctl.target); if (tv.lengthSq() > 1e-10) shift(tv); }; // тело не теряется за краем
+  let press1 = null; $('pad').onpointerdown = e => { const b = e.target.closest('button'); if (!b) return; b.setPointerCapture(e.pointerId); nudge(b.dataset.m, .35); press1 = b.dataset.m; };
+  $('pad').onpointerup = $('pad').onpointercancel = $('pad').onlostpointercapture = () => press1 = null; $('pad').onclick = e => { const b = e.target.closest('button'); if (b && !e.detail) nudge(b.dataset.m, 1); }; $('pad').oncontextmenu = e => e.preventDefault();
+  ctl.addEventListener('start', () => { fly = null; press('views', ''); was.d = cam.position.distanceTo(ctl.target); was.t.copy(ctl.target); });
+  ctl.addEventListener('end', () => { if (Math.abs(cam.position.distanceTo(ctl.target) - was.d) > .02 || was.t.distanceTo(ctl.target) > .02 && !spot) mine = true; });
+  R.domElement.addEventListener('wheel', e => { // приближение идёт к точке под курсором
+    const d = cam.position.distanceTo(ctl.target), k = 1 - d / (was.d || d); if (Math.abs(k) < 1e-6) return; const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 2 - 1, y = 1 - (e.clientY - b.top) / b.height * 2, m = cam.matrixWorld.elements, h = was.d * HI / 2 * k; mine = true;
+    shift(new T3.Vector3(m[0], m[1], m[2]).multiplyScalar(x * h * cam.aspect).addScaledVector(tv.set(m[4], m[5], m[6]), y * h));
+  }, { passive: true });
+  ctl.addEventListener('change', () => dirty = true);
 
   // ---------- панель
   const press = (id, v) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m == v); };
   const seg = (id, o, f) => { $(id).innerHTML = Object.entries(o).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.m); }; };
   seg('part', { upper: CFG.upper.title, lower: CFG.lower.title }, k => setPart(k));
-  seg('views', Object.fromEntries(Object.entries(VW).filter(([, v]) => v[0]).map(([k, v]) => [k, v[0]])), k => setView(k));
-  const fullB = () => { $('full').setAttribute('aria-pressed', S.full); $('full').textContent = S.full ? 'Крупнее' : 'Всё тело'; }; $('full').onclick = () => { S.full = !S.full; fullB(); setView(vw || 'back34'); }; fullB();
+  seg('views', Object.fromEntries(Object.entries(VW).filter(([, v]) => v[0]).map(([k, v]) => [k, v[0]])), k => { near = null; press('near', ''); setView(k); });
+  const fullB = () => { $('full').setAttribute('aria-pressed', S.full); $('full').textContent = S.full ? 'Крупнее' : 'Всё тело'; }; $('full').onclick = () => { S.full = !S.full; near = null; press('near', ''); fullB(); setView(vw || 'back34'); }; fullB();
+  const buildNear = () => { near = null; seg('near', Object.fromEntries(Object.entries(A.cfg.near).map(([k, v]) => [k, v[0]])), k => { if (near == k) { near = null; press('near', ''); setView(vw || 'back34'); } else look(k); }); };
   seg('color', { work: 'Работа', length: 'Длина', anat: 'Анатомия' }, k => { S.color = k; paint(); });
   seg('layer', { all: 'Все слои', deep: 'Глубокие', bone: 'Скелет' }, k => { S.layer = k; S.hide = []; S.sel = null; card(); paint(); });
   const KEY = { work: ['отдыхает', 'работает', 'linear-gradient(90deg,#cbbfb3,#e8907d,#e8391f)'], length: ['укорочена', 'растянута', 'linear-gradient(90deg,#e8391f,#cbbfb3,#3b78e8)'], anat: ['', '', 'none'] };
@@ -270,25 +301,26 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const sld = ([k, n, a, b, u, l, r]) => `<label for="f_${k}">${n}<output id="o_${k}"></output><input type="range" id="f_${k}" min="${a}" max="${b}" step="${u == '%' ? .02 : 1}"><small><span>${l}</span><span>${r}</span></small></label>`;
   function buildFree() {
     SL = A.cfg.sliders;
-    $('free').innerHTML = `<p style="margin:16px 0 0;font-size:15px">${A.cfg.help}</p><label for="f_load">Куда направлено усилие<select id="f_load">${Object.entries(A.cfg.loads).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><div class="two">` + sld(['fe', 'Усилие по высоте', -90, 90, '°', 'вниз', 'вверх']) + sld(['fa', 'Усилие по кругу', -180, 180, '°', '', '']) + sld(SL.at(-1)) + `</div><label class="chk"><input type="checkbox" id="fol"> Стрелка поворачивается вместе с ${A.cfg.limb}</label><h3>Поза</h3><div class="two">` + SL.slice(0, -1).map(sld).join('') + `</div><div class="act"><button id="reset">Сбросить позу</button><button id="undo">Отменить</button></div>`;
-    for (const [k] of SL) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { S.F[k] = +i.value; if (A.flat && ['hf', 'kf', 'lean'].includes(k)) A.flat(S.F); syncFree(k != 'kg'); }; }
+    $('free').innerHTML = `<p style="margin:16px 0 0;font-size:15px">${A.cfg.help}</p>${A.cfg.quick ? `<div id="quick" class="seg" role="group" aria-label="Как двигать">${Object.entries(A.cfg.quick).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join('')}</div>` : ''}<label for="f_load">Куда направлено усилие<select id="f_load">${Object.entries(A.cfg.loads).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><div class="two">` + sld(['fe', 'Усилие по высоте', -90, 90, '°', 'вниз', 'вверх']) + sld(['fa', 'Усилие по кругу', -180, 180, '°', '', '']) + sld(SL.at(-1)) + `</div><label class="chk"><input type="checkbox" id="fol"> Стрелка поворачивается вместе с ${A.cfg.limb}</label><h3>Поза</h3><div class="two">` + SL.slice(0, -1).map(sld).join('') + `</div><div class="act"><button id="reset">Сбросить позу</button><button id="undo">Отменить</button></div>`;
+    for (const [k] of SL) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { hook(k); S.F[k] = +i.value; if (k == 'ab' || k == 'hr') S.F.inv = 0; if (A.flat && ['hf', 'kf', 'lean'].includes(k)) A.flat(S.F); syncFree(k != 'kg'); }; }
     for (const k of ['fe', 'fa']) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { const e = +$('f_fe').value * Kin.D, a = +$('f_fa').value * Kin.D; setOwn([-Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]); syncFree(); i.focus(); }; }
-    $('f_load').onchange = e => { save(); const F = S.F, k = e.target.value; if (k == 'own') setOwn(qrot(rootX(cur.root).q, A.fx ? A.fx.dirT : [0, 1, 0])); else { F.load = k; const p = A.preset && A.preset(k); if (p) Object.assign(F, p); if (A.flat && !p) A.flat(F); } syncFree(); endWas = null; if (A.preset) setView(vw || 'side'); };
+    $('f_load').onchange = e => { save(); const F = S.F, k = e.target.value; if (k == 'own') setOwn(qrot(rootX(cur.root).q, A.fx ? A.fx.dirT : [0, 1, 0])); else { F.load = k; if (k == 'auto') F.at = A.held('kW'); const p = A.preset && A.preset(k); if (p) Object.assign(F, p); if (A.flat && !p) A.flat(F); } tail = null; syncFree(); if (A.preset) setView(vw || 'side'); };
+    if (A.cfg.quick) $('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('f_load').value = b.dataset.m; $('f_load').onchange({ target: $('f_load') }); } };
     $('fol').onchange = e => { save(); S.F.fol = e.target.checked; if (S.F.load == 'own') setOwn(S.F.dir); syncFree(); };
-    $('reset').onclick = () => { save(); Object.assign(S.F, A.cfg.rest, { load: A.cfg.free.load, dt: A.cfg.free.dt.slice() }); if (A.flat) A.flat(S.F); endWas = null; syncFree(); };
-    $('undo').onclick = () => { if (A.past.length) { S.free[S.part] = JSON.parse(A.past.pop()); endWas = null; syncFree(); } };
-    $('kE').firstChild.dataset.n = A.cfg.knobs.kE; $('kW').firstChild.dataset.n = A.cfg.knobs.kW; for (const k of ['kE', 'kW']) $(k).firstChild.setAttribute('aria-label', 'Тащите: ' + A.cfg.knobs[k]);
+    $('reset').onclick = () => { save(); Object.assign(S.F, A.cfg.rest, A.preset && A.preset(S.F.load), { dt: A.cfg.free.dt.slice(), at: A.cfg.free.at }); if (A.flat) A.flat(S.F); tail = null; syncFree(); };
+    $('undo').onclick = () => { if (A.past.length) { S.free[S.part] = JSON.parse(A.past.pop()); tail = null; syncFree(); } };
   }
   const AZ = a => { const n = ['вперёд', 'наружу', 'назад', 'внутрь']; return n[((Math.round(a / 90) % 4) + 4) % 4]; };
   function syncFree(moved) {
-    if (S.mode == 'free') { if (moved) follow(); else endWas = null; if (!endWas) { const x = A.rig.solve(A.freeState(S.F).P[0]); endWas = [A.endPt(x), A.endPt2 && A.endPt2(x)]; } }
-    for (const [k, , , , u] of SL) { $('f_' + k).value = S.F[k]; $('o_' + k).textContent = u == '%' ? Math.round(S.F[k] * 100) + '%' : Math.round(S.F[k]) + u; } $('f_load').value = S.F.load; $('fol').checked = S.F.fol; calc = dirty = true;
+    if (S.mode == 'free') { if (moved) follow(); else tail = null; }
+    for (const k of ['kE', 'kW']) { const n = k == 'kW' && A.kName ? A.kName() : A.cfg.knobs[k], b = $(k).firstChild; if (b.dataset.n != n) { b.dataset.n = n; b.setAttribute('aria-label', 'Тащите: ' + n); } }
+    for (const [k, , , , u] of SL) { $('f_' + k).value = S.F[k]; $('o_' + k).textContent = u == '%' ? Math.round(S.F[k] * 100) + '%' : Math.round(S.F[k]) + u; } $('f_load').value = S.F.load; if (A.cfg.quick) press('quick', S.F.load); $('fol').checked = S.F.fol; calc = dirty = true;
   }
   function syncDir() { const d = qrot(rootX(cur.root).q, A.fx.dirT), e = Math.asin(clamp(d[1], -1, 1)) / Kin.D, flatD = Math.hypot(d[0], d[2]), a = flatD < .05 ? +$('f_fa').value : Math.atan2(-d[0], d[2]) / Kin.D; if (document.activeElement != $('f_fe')) $('f_fe').value = e; if (document.activeElement != $('f_fa')) $('f_fa').value = a; $('o_fe').textContent = Math.round(e) + '°'; $('o_fa').textContent = flatD < .05 ? '—' : AZ(a); }
   function setMode(m) {
-    if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = 'shin'; F.load = A.enter(A.E); if (A.flat) A.flat(F); }
+    if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = A.held('kW'); F.inv = 0; F.load = A.enter(A.E); if (A.flat) A.flat(F); }
     const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
-    endWas = null; syncFree(); buildList(); if (was != m && vw) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
+    tail = null; syncFree(); buildList(); if (was != m && vw && !near) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
   }
   $('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
   let busy = false;
@@ -297,7 +329,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     try { const B = await mount(name); for (const k in A.lab) if (A.lab[k].el) A.lab[k].el.remove(); A.lab = {}; A.group.visible = false; A = B; S.part = name; S.sel = null; S.layer = 'all'; enter(); } finally { busy = false; $('wait').hidden = true; press('part', S.part); }
   }
   function enter(first) {
-    A.group.visible = true; X = null; press('part', S.part); fillEx(); buildFree(); if (S.mode == 'free') A.E = null; card();
+    A.group.visible = true; X = null; press('part', S.part); fillEx(); buildFree(); buildNear(); if (S.mode == 'free') A.E = null; card();
     const m = S.mode; S.mode = 'ex'; const id = S.ex[S.part]; setEx(id); if (!first || !S.play) rewind(); setMode(m); setView(S.mode == 'ex' ? A.E.view : 'back34', true); paint(); icon();
   }
 
@@ -305,13 +337,14 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const ray = new T3.Raycaster(), pv = new T3.Vector3(), W2 = () => [el.clientWidth, el.clientHeight];
   const scrW = p => { const [w, h] = W2(); pv.set(p[0] / 100, p[1] / 100, p[2] / 100).project(cam); return [(pv.x + 1) / 2 * w, (1 - pv.y) / 2 * h]; };
   const evXY = ev => { const b = el.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
-  function dragTo(k, ev) {
-    const t = evXY(ev), at = F => { const st = A.freeState(F); return scrW(app(rootX(st.root), A.pts[k](A.rig.solve(st.P[0])))); }; let F = S.F;
-    for (let it = 0; it < 5; it++) {
-      const s = at(F), e = [t[0] - s[0], t[1] - s[1]]; if (Math.hypot(...e) < 1) break; const h = 1.5, a = at(A.step[k](F, h, 0)), b = at(A.step[k](F, 0, h)), J = [(a[0] - s[0]) / h, (b[0] - s[0]) / h, (a[1] - s[1]) / h, (b[1] - s[1]) / h];
-      const l = 1.2, p = J[0] * J[0] + J[2] * J[2] + l, q = J[0] * J[1] + J[2] * J[3], r = J[1] * J[1] + J[3] * J[3] + l, u = J[0] * e[0] + J[2] * e[1], v = J[1] * e[0] + J[3] * e[1], D = p * r - q * q; let da = (r * u - q * v) / D, db = (p * v - q * u) / D; const m = Math.max(1, Math.hypot(da, db) / 12); F = A.step[k](F, da / m, db / m);
-    }
-    S.free[S.part] = F; syncFree(true);
+  // Луч от камеры через палец, мм. В мире — для стойки, в системе корпуса — для руки и свободной ноги.
+  let held = null;
+  function rayOf(xy) {
+    const [w, h] = W2(); ray.setFromCamera({ x: xy[0] / w * 2 - 1, y: 1 - xy[1] / h * 2 }, cam); const m = cam.matrixWorld.elements, o = ray.ray.origin.toArray().map(v => v * 100), d = ray.ray.direction.toArray(), n = [-m[8], -m[9], -m[10]], u = [0, 1, 0];
+    return world => { if (world) return { o, d, n, u }; const r = rootX(cur.root), q = qinv(r.q); return { o: qrot(q, sub(o, r.t)), d: qrot(q, d), n: qrot(q, n), u: qrot(q, u) }; };
+  }
+  function pull(dt) { // каждый кадр поза делает шаг к пальцу, поэтому рывков нет, а палец может стоять
+    const F = S.F, r = rayOf(held.xy); if (!held.g) held.g = A.grab(held.k, F, cur, r); const G = A.pull(held.g, F, r, dt * 60); let m = 0; for (const [k] of SL) m = Math.max(m, Math.abs(G[k] - F[k])); if (!(m > .01)) return; S.free[S.part] = G; syncFree(true);
   }
   function dragDir(ev) { // стрелка: направление от точки приложения к пальцу
     const b = el.getBoundingClientRect(); ray.setFromCamera({ x: (ev.clientX - b.left) / b.width * 2 - 1, y: 1 - (ev.clientY - b.top) / b.height * 2 }, cam);
@@ -319,8 +352,8 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     if (h >= r) d = sub(q, c); else { const s = Math.sqrt(r * r - h * h), a = add(q, mul(Dv, -s)), z = add(q, mul(Dv, s)); d = sub(len(sub(a, now)) < len(sub(z, now)) * 1.15 ? a : z, c); }
     setOwn(mul(norm(d), sg)); syncFree();
   }
-  const drag = (id, f) => { const k = $(id).firstChild; k.onpointerdown = e => { save(); k.setPointerCapture(e.pointerId); const [x, y] = evXY(e), m = scrW(id == 'kF' ? A.tip : app(rootX(cur.root), A.pts[id](X))), ox = x - m[0], oy = y - m[1]; k.onpointermove = v => f({ clientX: v.clientX - ox, clientY: v.clientY - oy }); }; k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; setTimeout(keepIn, 60); }; };
-  drag('kE', ev => dragTo('kE', ev)); drag('kW', ev => dragTo('kW', ev)); drag('kF', dragDir);
+  const drag = (id, f) => { const k = $(id).firstChild; k.onpointerdown = e => { if (held) return; fly = null; save(); k.setPointerCapture(e.pointerId); const [x, y] = evXY(e), m = scrW(id == 'kF' ? A.tip : app(rootX(cur.root), A.pts[id](X))), ox = x - m[0], oy = y - m[1]; if (id != 'kF') hook(id); held = { k: id, xy: m }; k.onpointermove = v => { const t = { clientX: v.clientX - ox, clientY: v.clientY - oy }; if (f) f(t); else held.xy = evXY(t); }; }; k.onpointerup = k.onpointercancel = () => { if (!k.onpointermove) return; k.onpointermove = null; held = null; setTimeout(keepIn, 60); }; };
+  drag('kE'); drag('kW'); drag('kF', dragDir);
 
   // ---------- подписи на модели
   const idRT = new T3.WebGLRenderTarget(4, 4), px = { w: 0, h: 0, d: null }; let idAt = 0;
@@ -347,13 +380,13 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       s.sort((a, b) => a[1].p[1] - b[1].p[1]); let y = top; const ys = s.map(([, l]) => y = Math.max(y + 0, Math.min(l.p[1] - 14, bot)) + gap).map(v => v - gap); for (let j = ys.length - 1, lim = bot; j >= 0; j--) { ys[j] = Math.min(ys[j], lim); lim = ys[j] - gap; }
       s.forEach(([k, l], j) => {
         let b = l.el; if (!b) { b = l.el = document.createElement('button'); b.dataset.k = k; b.innerHTML = (INFO[k].l || INFO[k].n) + '<i></i>'; b.onclick = () => pick(k); host.append(b); } b.hidden = false; b.lastChild.textContent = S.color == 'work' ? Math.round(act[l.i] * 100) + '%' : '';
-        const bw = b.offsetWidth, reach = small.matches ? 8 : Math.max(14, Math.min(W * .5 - 330, 90)), tx = sd ? W - bw - reach : reach; l.y = l.y === undefined || calm ? ys[j] : lerp(l.y, ys[j], Math.min(1, dt * 14)); if (Math.abs(l.y - ys[j]) > .5) dirty = true;
+        const bw = b.offsetWidth, reach = small.matches ? 8 : Math.max(14, Math.min(W * .5 - 330, 90)), tx = sd ? W - bw - reach - (small.matches ? 46 : 58) : reach; l.y = l.y === undefined || calm ? ys[j] : lerp(l.y, ys[j], Math.min(1, dt * 14)); if (Math.abs(l.y - ys[j]) > .5) dirty = true;
         b.style.transform = `translate(${tx}px,${l.y}px)`; const x0 = sd ? tx : tx + bw; svg += `<path d="M${x0} ${l.y + 14}L${l.p[0]} ${l.p[1]}" stroke="#fff" stroke-opacity=".6" fill="none"/><circle cx="${l.p[0]}" cy="${l.p[1]}" r="3.5" fill="#fff"/>`;
       });
     });
     $('lines').innerHTML = svg;
     if (S.mode == 'free') {
-      const put = (k, e) => { const p = [clamp(e[0], 24, W - 24), clamp(e[1], 24, H - 24)]; $(k).style.transform = `translate(${p[0]}px,${p[1]}px)`; return p; }, q = ['kE', 'kW'].map(k => put(k, scr(A.pts[k](X)))); $('kF').hidden = !arrow.visible;
+      const pb = $('pad'), pl = pb.offsetLeft - 26, pt = pb.offsetTop - pb.offsetHeight * .62 - 24, pe = pt + pb.offsetHeight + 48, put = (k, e) => { const y = clamp(e[1], 24, H - 24), p = [clamp(e[0], 24, y > pt && y < pe ? pl : W - 24), y]; $(k).style.transform = `translate(${p[0]}px,${p[1]}px)`; $(k).style.visibility = k != 'kF' && !held && (e[0] < -40 || e[0] > W + 40 || e[1] < -40 || e[1] > H + 40) ? 'hidden' : ''; return p; }, q = ['kE', 'kW'].map(k => put(k, scr(A.pts[k](X)))); $('kF').hidden = !arrow.visible;
       if (arrow.visible) { // жёлтая точка не прячется под красными
         let e = scrW(A.tip); const c = scrW(app(rootX(cur.root), A.fx.pt)), far = p => q.every(o => Math.hypot(p[0] - o[0], p[1] - o[1]) > 47), l = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1, a = l > 8 ? [(e[0] - c[0]) / l, (e[1] - c[1]) / l] : [.7, -.7];
         const at = (n, b) => { const o = b / 180 * Math.PI, x = a[0] * Math.cos(o) - a[1] * Math.sin(o), y = a[0] * Math.sin(o) + a[1] * Math.cos(o); return [clamp(e[0] + x * n, 24, W - 24), clamp(e[1] + y * n, 24, H - 24)]; };
@@ -362,8 +395,19 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       }
     }
   }
-  let down; R.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
-  R.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const b = el.getBoundingClientRect(); idPass(); const i = idOf(e.clientX - b.left, e.clientY - b.top) - 1; if (i >= 0 && A.INFO[A.MU[i].key]) pick(A.MU[i].key); else if (S.sel) pick(S.sel); });
+  function bodyAt(x, y) { // точка тела под пальцем: ближайшая к лучу из точек мышц и суставов, из близких — та, что впереди
+    const m = cam.matrixWorld.elements, eye = cam.position.toArray(), r = rootX(cur.root); let best = null, bs = 46; const s0 = x => { const b = x.w.indexOf(Math.max(...x.w)); return b; };
+    const tryP = (h, i, p, X6) => { const w = app(r, [h ? -p[0] : p[0], p[1], p[2]]), q = scrW(w), px = Math.hypot(q[0] - x, q[1] - y); if (px > 46) return; const z = -((w[0] / 100 - eye[0]) * m[8] + (w[1] / 100 - eye[1]) * m[9] + (w[2] / 100 - eye[2]) * m[10]), v = px + z * 9 - ctl.target.distanceTo(cam.position) * 9; if (!best || v < bs) { bs = v; best = { h, i, p: qrot(qinv(X6[i].q), sub(p, X6[i].t)) }; } };
+    for (let h = 0; h < 2; h++) { const X6 = A.XX[h] || X; for (const k in A.anchors) for (const a of A.anchors[k]) tryP(h, s0(a), A.rig.skin(X6, a.p, a.w), X6); for (const k in A.cfg.near) { const [, i, p] = A.cfg.near[k]; tryP(h, i, app(X6[i], typeof p == 'string' ? A.J[p] : p), X6); } } return best;
+  }
+  let down, tap = null, fingers = 0; R.domElement.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; down = fingers > 1 || e.button ? null : [e.clientX, e.clientY, e.timeStamp]; });
+  R.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const t0 = down[2]; down = null; const b = el.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, now = e.timeStamp;
+    if (tap && t0 - tap.t < 350 && Math.hypot(x - tap.x, y - tap.y) < 28) { // второе касание подряд — приблизить это место; выбор мышцы от первого касания отменяется
+      const sp = bodyAt(x, y), d = cam.position.distanceTo(ctl.target); if (S.sel != tap.sel) { S.sel = tap.sel; S.hide = tap.hide; card(); paint(); buildList(); } tap = null; near = null; press('near', ''); if (sp) focus(sp, clamp(d * .55, 5, 9)); return;
+    }
+    tap = { t: now, x, y, sel: S.sel, hide: S.hide }; idPass(); const i = idOf(x, y) - 1; if (i >= 0 && A.INFO[A.MU[i].key]) pick(A.MU[i].key); else if (S.sel) pick(S.sel);
+  });
 
   // ---------- проигрывание
   let frames = 0, fresh = false, clock = 0, way = 1, hold = false, dirty = true, last = 0;
@@ -372,7 +416,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   $('scrub').oninput = e => { const v = e.target.value / 1000; way = v >= S.p ? 1 : -1; S.p = v; S.play = false; hold = false; icon(); dirty = true; };
   $('spd').onclick = () => { S.spd = { 1: .5, .5: .25, .25: 1 }[S.spd]; $('spd').textContent = { 1: '1×', .5: '½×', .25: '¼×' }[S.spd]; };
   $('massR').value = S.mass; $('massR').oninput = e => { S.mass = +e.target.value; paint(); };
-  addEventListener('keydown', e => { if (e.target.matches('input,select,button')) return; if (e.key == ' ') { e.preventDefault(); $('go').click(); } });
+  addEventListener('keydown', e => { if (e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey) return; const c = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in', '-': 'out' }[e.key]; if (c) { e.preventDefault(); return nudge(c, .5); } if (e.target.matches('button')) return; if (e.key == ' ') { e.preventDefault(); $('go').click(); } });
   const ease = u => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
   function step(t) {
     requestAnimationFrame(step); const dt = Math.min(.05, (t - last) / 1000); last = t; if (document.hidden || busy) return; const { NM, act, act2, want, want2, E } = A;
@@ -380,24 +424,24 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       if (S.play) { clock = (clock + dt * S.spd / (E.d * 2.2)) % 1; const c = clock; if (c < .42) { S.p = ease(c / .42); way = 1; hold = false; } else if (c < .5) { S.p = 1; hold = true; } else if (c < .92) { S.p = 1 - ease((c - .5) / .42); way = -1; hold = false; } else { S.p = 0; hold = true; } $('scrub').value = S.p * 1000; dirty = true; }
       const ec = S.play && way < 0 && !hold && !E.pose ? .72 : 1; for (let i = 0; i < NM; i++) { want[i] = actAt(E, i, S.p) * ec; want2[i] = actAt2(E, i, S.p) * ec; }
       $('phase').textContent = E.pose ? (S.p > .97 ? 'Пик напряжения' : way > 0 ? 'Напрягаем' : 'Отпускаем') : S.p > .985 ? (E.low ? 'Вверху' : 'Конечная точка') : S.p < .015 ? (E.low ? 'Внизу' : 'Старт') : way > 0 ? 'Усилие' : 'Возврат';
-      if (dirty) applyPose(poseAt(S.p), S.p); else { for (let h = 0; h < 2; h++) if (!h || A.path[0].P[1] !== A.path[0].P[0]) { const i = A.path.findIndex(s => !s.tx || !s.tx[h]); if (i >= 0) { keyShape(A, i, h); break; } } }
-    } else if (dirty) {
+      if (dirty) { applyPose(poseAt(S.p), S.p); } else { for (let h = 0; h < 2; h++) if (!h || A.path[0].P[1] !== A.path[0].P[0]) { const i = A.path.findIndex(s => !s.tx || !s.tx[h]); if (i >= 0) { keyShape(A, i, h); break; } } }
+    } else if (held && held.k != 'kF' && pull(dt), dirty) {
       const st = A.freeState(S.F); applyPose(st); if (calc) { calc = false; const fx = A.fx || effort(st), two = st.P[1] === st.P[0], a = arrow.visible ? A.solve(S.F, fx, toT([0, -1, 0], st.root.lean)) : A.solve({ ...S.F, kg: 0 }, { ...effort(st), mag: 0 }, toT([0, -1, 0], st.root.lean)); for (let i = 0; i < NM; i++) { want[i] = a[i]; want2[i] = two ? a[i] : 0; } }
     }
     let mv = 0; const k = calm ? 1 : Math.min(1, dt * 11); for (let i = 0; i < NM; i++) { const d = want[i] - act[i], d2 = want2[i] - act2[i]; act[i] += d * k; act2[i] += d2 * k; mv = Math.max(mv, Math.abs(d), Math.abs(d2)); A.UH[0].uAct.value[i] = act[i]; A.UH[1].uAct.value[i] = act2[i]; } if (mv > .004) dirty = true;
     if (fly) { const u = ease((t - fly.s) / 700); const a = fly.p0.clone().sub(fly.t0), b = fly.p.clone().sub(fly.t), sa = new T3.Spherical().setFromVector3(a), sb = new T3.Spherical().setFromVector3(b); let dth = sb.theta - sa.theta; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI; ctl.target.lerpVectors(fly.t0, fly.t, u); cam.position.setFromSpherical(new T3.Spherical(lerp(sa.radius, sb.radius, u), lerp(sa.phi, sb.phi, u), sa.theta + dth * u)).add(ctl.target); if (u >= 1) fly = null; dirty = true; }
-    ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
+    track(); if (press1) nudge(press1, dt * 4); fence(); ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
     const was = idAt; scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
   }
   // на телефоне слои и масса уходят со сцены в панель
   const dock = () => { if (small.matches) $('mode').after($('layer'), $('mass')); else $('color').after($('layer'), $('mass')); }; dock(); small.addEventListener('change', dock);
   const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); dirty = true; };
   size(); const mode0 = S.mode; enter(true); if (mode0 == 'ex') rewind();
-  const ro = new ResizeObserver(() => { size(); if (vw) setView(vw, true); }); ro.observe(el);
+  const ro = new ResizeObserver(() => { size(); if (vw && !mine) setView(vw, true); }); ro.observe(el);
   $('wait').hidden = true; requestAnimationFrame(step);
   setTimeout(() => mount(NAMES.find(n => n != S.part)).then(() => dirty = true).catch(e => console.error(e)), 900); // вторая половина догружается в фоне
   window.claude?.hot?.snapshot(() => { const { F, ...o } = S; return o; });
-  window.__app = { S, parts, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
+  window.__app = { S, parts, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, look, bodyAt, focus, get held() { return held; }, get spot() { return spot; }, get mine() { return mine; }, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
 }
 const start = d => boot(d).catch(e => { console.error(e); const w = $('waitT'); $('wait').hidden = false; if (w) w.parentNode.textContent = 'Модель не запустилась. Нужен браузер с WebGL 2: обновите его или откройте страницу на другом устройстве.'; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);

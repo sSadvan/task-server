@@ -110,9 +110,9 @@ function Rig(M) {
   const PCSA = { gmaxU: 19, gmaxL: 25, gmed: 38, gmin: 11, tfl: 4, rotat: 12, bicL: 12, bicS: 5, semt: 5, semm: 19, recF: 14, vasL: 36, vasM: 22, vasI: 17, addM: 21, addL: 12, pect: 4, grac: 2.5, sart: 2, ilps: 22, gasM: 21, gasL: 10, sol: 55, tibA: 11, exts: 8, per: 15, tibP: 24, popl: 0 };
   const ARM = { recF: -.032, vasL: -.032, vasM: -.032, vasI: -.032, bicL: .024, bicS: .024, semt: .026, semm: .024, grac: .024, sart: .015, gasM: .014, gasL: .014, tfl: 0 }; // м, + сгибание
   const sole = X => app(X[4], mul(add(J.HE, J.BA), .5));
-  // F: {f сила (Н) в системе таза, at 'shin'|'sole'|'ball' или t — точка опоры между пяткой (0) и носком (1), g тяжесть}
+  // F: {f сила (Н) в системе таза, at 'knee'|'shin'|'sole'|'ball' или t — точка опоры между пяткой (0) и носком (1), g тяжесть}
   function activations(P, F) {
-    const base = lengths(solve(P)), X = solve(P), h = 1 * D, at = Y => add(F.at == 'shin' ? app(Y[3], J.AN) : F.t !== undefined ? app(Y[4], lerp3(J.HE, J.BA, F.t)) : F.at == 'ball' ? app(Y[4], J.BA) : sole(Y), [0, 0, 0]);
+    const base = lengths(solve(P)), X = solve(P), h = 1 * D, at = Y => add(F.at == 'knee' ? app(Y[1], lerp3(J.HJ, J.KN, .88)) : F.at == 'shin' ? app(Y[3], J.AN) : F.t !== undefined ? app(Y[4], lerp3(J.HE, J.BA, F.t)) : F.at == 'ball' ? app(Y[4], J.BA) : sole(Y), [0, 0, 0]);
     const thigh = Y => app(Y[1], lerp3(J.HJ, J.KN, .43)), shin = Y => app(Y[3], lerp3(J.KN, J.AN, .62)), c0 = [at(X), thigh(X), shin(X)], mm = M.muscles, n = mm.length, A = [], b = [];
     const ax = norm(sub(app(X[1], J.KN), app(X[1], J.HJ))), e1 = norm(cross(ax, Math.abs(ax[0]) < .9 ? XA : YA)), e2 = cross(ax, e1);
     const DOF = [{ ...P, dw: qax(e1, h) }, { ...P, dw: qax(e2, h) }, { ...P, dw: qax(ax, h) }, { ...P, kf: P.kf + 1 }, { ...P, df: P.df + 1 }, { ...P, inv: P.inv + 1 }], lock = F.t !== undefined ? .06 + .94 * sst(P.kf, 5, 25) : 1, hip = F.bench ? .02 : 1, SC = [hip, hip, .12 * hip, lock, 1, .25]; // выпрямленное колено в опоре держат связки; в тренажёре бедро держит сиденье

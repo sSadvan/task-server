@@ -5,11 +5,13 @@
   bias: { gmaxU: 26, gmaxL: 24, gmed: 4, tfl: 12, sart: 6, recF: 4, vasL: 3, vasM: 3, bicL: 4, semt: 4, grac: 4, gasM: 5, gasL: 5, sol: 2, addL: 2, erec: 4 },
   bones: { mid: 'Pc', fixed: [], move: ['P', 'F', 'K', 'T', 'A', 'D'] },
   knobs: { kE: 'колено', kW: 'голень' }, end: 3, arm: 260,
-  free: { hf: 45, ab: 4, hr: 0, kf: 60, df: 5, lean: 0, kg: 20, load: 'two', dt: [0, 0, 1], dir: [0, 0, 1], fol: true },
-  rest: { hf: 8, ab: 2, hr: 2, kf: 8, df: 4, lean: 0 },
+  free: { hf: 45, ab: 4, hr: 0, kf: 60, df: 5, lean: 0, kg: 20, load: 'two', dt: [0, 0, 1], dir: [0, 0, 1], fol: false, at: 'shin', inv: 0 },
+  rest: { hf: 8, ab: 2, hr: 2, kf: 8, df: 4, lean: 0, inv: 0 },
   sliders: [['hf', 'Бедро вперёд', -20, 125, '°', 'назад', 'к животу'], ['ab', 'Бедро в сторону', -20, 45, '°', 'внутрь', 'наружу'], ['hr', 'Поворот бедра', -35, 45, '°', 'внутрь', 'наружу'], ['kf', 'Сгиб колена', 0, 140, '°', 'прямое', 'согнуто'], ['df', 'Стопа', -45, 30, '°', 'на носок', 'на себя'], ['lean', 'Наклон корпуса', -90, 90, '°', 'на спине', 'в наклоне'], ['kg', 'Нагрузка', 0, 100, ' кг', '0', '100 кг']],
+  near: { hip: ['Таз', 0, 'HJ'], thigh: ['Бедро', 1, [-100, 660, 40]], knee: ['Колено', 1, 'KN'], shin: ['Голень', 3, [-100, 290, 10]], foot: ['Стопа', 4, 'AN'] },
+  quick: { two: 'Стою, приседаю', auto: 'Свободная нога' },
   loads: { auto: 'Туда, куда двигаю ногой', own: 'Своё: по стрелке', two: 'Стою на двух ногах', one: 'Стою на одной ноге', toes: 'Стою на носках', plate: 'Жму платформу двумя ногами', legx: 'Сижу в тренажёре, разгибаю колено', legc: 'Сижу в тренажёре, сгибаю колено', down: 'Утяжелитель на голени', front: 'Блок спереди, тяну ногу назад', back: 'Блок сзади, тяну ногу вперёд', inn: 'Блок с другой стороны, отвожу ногу', out: 'Блок со своей стороны, привожу ногу' },
-  help: 'Тащите красные точки, чтобы двигать ногой, а жёлтую, чтобы повернуть усилие. Программа сама посчитает, какие мышцы правой ноги его создают.',
+  help: 'Тащите красные точки: в стойке за таз и колено вы приседаете, стопы стоят на полу. В остальных режимах за колено двигается вся нога, а голень сгибает её и тянет вслед. Чтобы свободно водить ногой, нажмите «Свободная нога». Жёлтая точка поворачивает усилие. Программа сама посчитает, какие мышцы правой ноги его создают.',
   make(A, kit) {
     const { rig, J, halves } = A, { T3, V, Y, ONE, cyl, steel, chrome, world, HP, quad } = kit, { clamp, lerp, add, sub, mul, dot, cross, len, norm, qrot, qax, qinv, lerp3, D } = Kin, TOP = J.HJ[1], NS = A.NS;
     const bg = A.bg, gT = bg('Gp'), gA = bg('Ga'), gF = bg('Gf'); kit.ghost(bg('Gc'), A.body);
@@ -69,6 +71,7 @@
         const back = sub(p.p, mul(p.n, p.t)); for (const k of [-1, 1]) { const b = k < 0 ? back : f(back), z = m > 0 ? [k * 262, s.p[1] - 20, rz - 40] : [k * 24, s.p[1] - 30, rz + 214]; tube('lev' + k, z, b, 13); if (m > 0) tube('cross', [-262, s.p[1] - 58, rz - 40], [262, s.p[1] - 58, rz - 40], 15); } grips();
       }
       const strap = up => { const h = halves[0], c = A.fit.sleeve('cuff', 3, shin(up), 23), a = add(rig.app(X[3], shin(up)), qrot(X[3].q, [c[0], 0, c[1]])); h.cuff.visible = true; h.cuff.position.set(...a); h.cuff.quaternion.set(...X[3].q); h.cuff.scale.set(c[2] + 2, 1, c[2] + 2); return [a, c[2] + 2]; };
+      const cuffK = () => { const h = halves[0], q = lerp3(J.HJ, J.KN, .88), c = A.fit.sleeve('cuffK', 1, q, 23, [1, 2]); h.cuff.visible = true; h.cuff.position.set(...add(rig.app(X[1], q), qrot(X[1].q, [c[0], 0, c[1]]))); h.cuff.quaternion.set(...X[1].q); h.cuff.scale.set(c[2] + 2, 1, c[2] + 2); };
       const wire = (w, up = 52) => { const h = halves[0], [a, q] = strap(up), e = un(w), d0 = norm(sub(e, a)), b = add(a, mul(d0, q)), d = sub(e, b), l = len(d); h.cab.visible = true; h.cab.position.set(...add(b, mul(d, .5))); h.cab.scale.y = l; h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); };
       const column = (x, z, dx, dz) => { fitBox('column', 110, 1750, 110, [x, 889, z]); fitBox('base', 420, 28, 420, [x, 14, z]); const k = kit.rollOf('pulley', 34, 22, kit.chrome); kit.axis(k, [x - dx, 130, z - dz], dx ? [0, 0, 1] : [1, 0, 0]); };
       const fitBox = (k, a, b, c, p) => { const m = padOf(k, a, b, c, kit.frame); kit.basis(m, p, [1, 0, 0], [0, 1, 0], [0, 0, 1]); };
@@ -79,7 +82,7 @@
       if (!eq && E && !free && E.pose) { hand = [gx - 70, 930, 110]; pole = [-1, 0, -.4]; }
       halves.forEach((h, i) => reach(h, i && hand2 || hand, i && pole2 || pole));
       if (eq == 'mat') { const z = ln > 0 ? 330 : -330; post(fit.pad('mat', padOf('mat', 440, 80, 1100), c => ({ o: [0, c.st.root.y - 100, c.st.root.z + z], n: [0, 1, 0], u: [0, 0, 1], hu: 550, hv: 220, segs: [0, 1, 6] }))); }
-      if (free && fx && !fx.stance && F.load != 'plate' && F.load != 'legx' && F.load != 'legc' && F.kg) { const h = halves[0]; if (fx.at != 'ball') strap(52); if (F.load != 'down') { const a = fx.pt, d = mul(fx.dirT, -900), s = fx.at == 'ball' ? 0 : 50 / 900; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5 + s / 2))); h.cab.scale.y = 900 * (1 - s); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); } }
+      if (free && fx && !fx.stance && F.load != 'plate' && F.load != 'legx' && F.load != 'legc' && F.kg) { const h = halves[0]; if (fx.at == 'knee') cuffK(); else if (fx.at != 'ball') strap(52); if (F.load != 'down') { const a = fx.pt, d = mul(fx.dirT, -900), s = fx.at == 'ball' ? 0 : fx.at == 'knee' ? 80 / 900 : 50 / 900; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5 + s / 2))); h.cab.scale.y = 900 * (1 - s); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); } }
     }
     const mix = kit.mix;
   function path(e) { // стопы стоят на опоре: углы суставов ищет обратная кинематика
@@ -106,29 +109,35 @@
       if (Math.abs(F.lean) > 62) return { root: { lean: F.lean, y: 560, z: 0 }, P: [P, F.lean > 0 ? { ...REST, hf: 90 - F.lean < 20 ? 0 : 10, kf: 6, df: -20 } : { ...REST, hf: F.lean + 90, kf: 82 }], lie: true };
       const o = { ...REST, hf: F.lean + 6, kf: 10, ab: 2 }; o.df = F.lean - o.hf + o.kf; return { root: plant(o, F.lean), P: [P, o] };
     }
+    const pin = { knee: X => rig.app(X[1], lerp3(J.HJ, J.KN, .88)), shin: X => rig.app(X[3], J.AN), ball: X => rig.app(X[4], J.BA) }, leg = Drag.Leg(rig);
     const WORLD = { down: [0, 1, 0], front: [0, 0, -1], back: [0, 0, 1], inn: [-1, 0, 0], out: [1, 0, 0] };
     function effort(F, X, toT, world) { // куда давит нога; в опоре линия силы проходит через центр масс корпуса
-      const k = mode(F), at = k == 'toes' ? 'ball' : k == 'auto' && F.at == 'ball' ? 'ball' : 'shin';
+      const k = mode(F), at = k == 'toes' ? 'ball' : k == 'auto' && pin[F.at] ? F.at : 'shin';
       if (STAND.has(k)) {
         const c = [k == 'one' ? -15 : J.HJ[0], J.HJ[1] + (250 * 62 + 470 * F.kg) / (62 + F.kg), J.HJ[2] + 10], h = rig.app(X[4], J.HE), b = rig.app(X[4], J.BA), fw = toT([0, 0, 1]), t = k == 'toes' ? 1 : clamp(dot(sub(c, h), fw) / (dot(sub(b, h), fw) || 1), .25, .9), pt = lerp3(h, b, t);
         return { dirT: norm(sub(pt, c)), pt, t, at: 'sole', mag: (k == 'one' ? 1 : .5) * (62 + F.kg), sign: -1, stance: true };
       }
       if (k == 'plate') { const pt = rig.sole(X); return { dirT: norm(sub(pt, lerp3(rig.app(X[3], J.KN), J.HJ, .4))), pt, at: 'sole', mag: Math.max(1, F.kg) / 2, sign: -1 }; }
       if (k == 'legx' || k == 'legc') return { dirT: qrot(X[3].q, [0, 0, k == 'legx' ? 1 : -1]), pt: rig.app(X[3], J.AN), at: 'shin', mag: F.kg / 2, bench: true, sign: 1 };
-      return { world: WORLD[k], pt: at == 'ball' ? rig.app(X[4], J.BA) : rig.app(X[3], J.AN), at, mag: F.kg, sign: 1 };
+      return { world: WORLD[k], pt: pin[at](X), at, mag: F.kg, sign: 1 };
     }
     const PRE = { legx: { hf: 84, kf: 55, ab: 4, hr: 0, df: 8, lean: -10 }, legc: { hf: 84, kf: 35, ab: 4, hr: 0, df: 8, lean: -10 }, plate: { hf: 115, kf: 100, ab: 6, hr: 4, df: 10, lean: -50 }, toes: { df: -25 } };
     return {
-      path, freeState, gear, effort, endPt: X => rig.app(X[3], J.AN), endPt2: X => rig.app(X[4], J.BA),
+      path, freeState, gear, effort, endPt: X => rig.app(X[3], J.AN), pin, limbSeg: at => at == 'knee' ? 1 : 3, held: k => k == 'df' ? 'ball' : k == 'kE' ? 'knee' : 'shin',
       box: () => S.mode == 'ex' && A.E.box || [0, 1110, 330, 0], camUp: (k, L, up) => up,
       solve(F, fx, g) { const a = rig.activations({ ...REST, ...F }, { f: mul(fx.dirT, -fx.mag * 9.81), at: fx.at, t: fx.t, bench: fx.bench, g }).a; a[A.IX.erec] = Math.min(.8, Math.abs(Math.sin(F.lean * D)) * .6 + .05); return a; },
-      pts: { kE: X => rig.app(X[1], J.KN), kW: X => rig.app(X[3], J.AN) },
-      step: {
-        kE: (F, a, b) => flat({ ...F, hf: clamp(F.hf + a, -20, 125), ab: clamp(F.ab + b, -20, 45) }),
-        kW: (F, a, b) => flat({ ...F, kf: clamp(F.kf + a, 0, 140), hr: F.kf > 25 ? clamp(F.hr + b, -35, 45) : F.hr })
+      pts: { kE: X => rig.app(X[1], J.KN), kW: X => stance(S.F) ? J.HJ : rig.app(X[3], J.AN) }, kName: () => stance(S.F) ? 'таз' : 'голень',
+      grab(k, F, st, ray) { // в стойке двигаются таз и колено, стопы остаются на полу
+        const m = mode(F); if (stance(F)) { const g = leg.stand(F, st.root, m == 'toes'); return Object.assign(g, { k, n: ray(true).n, p0: k == 'kW' ? g.hip : g.knee, d: [0, 0, 0] }); }
+        if (k == 'kW' && (m == 'legx' || m == 'legc')) return { k, hinge: true }; return leg.grab(k, F);
+      },
+      pull(g, F, ray, dt) {
+        if (g.d) { const r = ray(true), to = sub(add(r.o, mul(r.d, dot(sub(g.p0, r.o), r.n) / dot(r.d, r.n))), g.p0), e = sub(to, g.d), l = len(e); g.d = l > 26 * dt ? add(g.d, mul(e, 26 * dt / l)) : to; return leg.squat(g, g.k, g.d, F) || F; }
+        if (g.hinge) return leg.hinge(F, ray(false), dt);
+        const G = leg.pull(g, F, ray(false), dt); if (mode(F) == 'plate') G.df = clamp(g.F0.df + G.kf - g.F0.kf - G.hf + g.F0.hf, -45, 30); return G; // платформа не поворачивается, стопа стоит на ней ровно
       },
       flat, preset: k => PRE[k], enter: e => ({ squat: 'two', rdl: 'two', thrust: 'two', lunge: 'two', sumo: 'two', press: 'plate', legext: 'legx', curls: 'legc', abdc: 'inn', kick: 'front', calf: 'toes', calfs: 'toes', 'p-quad': 'two', 'p-back': 'toes' })[e.id] || 'auto'
     };
-    function flat(F) { if (stance(F)) F.df = clamp(F.lean - F.hf + F.kf - (mode(F) == 'toes' ? 34 : 0), -45, 30); return F; } // в опоре стопа сама остаётся ровной
+    function flat(F) { if (!stance(F)) F.inv = 0; else F.df = clamp(F.lean - F.hf + F.kf - (mode(F) == 'toes' ? 34 : 0), -45, 30); return F; } // в опоре стопа сама остаётся ровной
   }
 };

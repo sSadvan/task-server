@@ -5,11 +5,12 @@
   bias: { trapU: 16, trapM: 16, trapL: 16, deltA: 6, deltM: 6, deltP: 6, lat: 13, infra: 3, tmaj: 3, tmin: 3, pecC: 6, pecS: 6, rhom: 3, serr: 6, core: 1, neck: 2, triL: 1, bic: 1 },
   bones: { mid: 'Tc', fixed: ['T', 'Tk'], move: [null, 'C', 'S', 'H', 'U', 'R'] },
   knobs: { kE: 'локоть', kW: 'кисть' }, end: 5, arm: 190,
-  free: { el: 60, pl: 15, rot: 0, elb: 15, pro: 80, sh: 0, ret: 0, lean: 0, kg: 8, load: 'auto', dt: [-.3, .95, 0], dir: [0, 1, 0], fol: true },
+  free: { el: 60, pl: 15, rot: 0, elb: 15, pro: 80, sh: 0, ret: 0, lean: 0, kg: 8, load: 'auto', dt: [-.3, .95, 0], dir: [0, 1, 0], fol: false, at: 'hand' },
   rest: { el: 12, pl: 0, rot: 0, elb: 8, pro: 60, sh: 0, ret: 0, lean: 0 },
   sliders: [['el', 'Подъём руки', 5, 170, '°', 'вниз', 'над головой'], ['pl', 'Направление руки', -90, 120, '°', 'назад', 'к груди'], ['rot', 'Вращение плеча', -80, 90, '°', 'внутрь', 'наружу'], ['elb', 'Сгиб локтя', 0, 140, '°', 'прямой', 'согнут'], ['pro', 'Поворот кисти', 0, 150, '°', 'вверх', 'вниз'], ['sh', 'Высота лопаток', -1, 1, '%', 'опущены', 'подняты'], ['ret', 'Сведение лопаток', -1, 1, '%', 'разведены', 'сведены'], ['lean', 'Наклон корпуса', -90, 90, '°', 'на спине', 'в наклоне'], ['kg', 'Нагрузка', 0, 40, ' кг', 'пусто', '40 кг']],
+  near: { sh: ['Плечо', 3, 'GH'], blade: ['Лопатка', 2, [-95, 1330, -60], 'back34'], chest: ['Грудь', 0, [-60, 1290, 110], 'front34'], el: ['Локоть', 3, 'EL'], hand: ['Кисть', 5, 'GR'] },
   loads: { auto: 'Туда, куда двигаю рукой', own: 'Своё: по стрелке', down: 'Держу гантель', front: 'Блок спереди, тяну на себя', up: 'Верхний блок, тяну вниз', back: 'Блок сзади, толкаю вперёд', inn: 'Блок с другой стороны, тяну наружу', out: 'Блок со своей стороны, тяну внутрь' },
-  help: 'Тащите красные точки, чтобы двигать рукой, а жёлтую, чтобы повернуть усилие. Программа сама посчитает, какие мышцы правой руки его создают.',
+  help: 'Тащите красные точки: за локоть поворачивается вся рука, за кисть она сгибается и тянется вслед. Усилие приложено к той точке, за которую тащите, жёлтая точка его поворачивает. Программа сама посчитает, какие мышцы правой руки его создают.',
   make(A, kit) {
     const { rig, J, halves } = A, { T3, V, Y, cyl, steel, chrome, world, HP } = kit, { clamp, add, sub, mul, dot, cross, len, norm, qrot, qax, D, app } = Kin, TOP = HP[1];
     for (const h of halves) { // снаряды в руке, мм
@@ -50,20 +51,18 @@
         h.db.visible = e.eq == 'db'; h.bar.visible = e.eq == 'bar' || e.eq == 'barUp'; h.cab.visible = e.eq == 'cable' || e.eq == 'barUp';
         if (h.db.visible) { h.db.position.set(...gp); h.db.quaternion.setFromUnitVectors(Y, V(ga)); h.db.scale.setScalar(free ? .75 + S.F.kg / 60 : 1); }
         if (h.bar.visible) { const { b1, pl, pl2 } = h.bar.userData, up = e.eq == 'barUp', out = up ? -gp[0] + 110 : 620; h.bar.position.set(0, gp[1], gp[2]); h.bar.rotation.z = Math.PI / 2; b1.scale.y = out; b1.position.y = out / 2; pl.visible = pl2.visible = !up; pl.position.y = 560; pl2.position.y = 586; }
-        if (h.cab.visible) { const to = e.eq == 'barUp' ? [0, 2350, gp[2]] : e.from ? add([0, 1300, 0], e.from) : add(gp, mul(fx.dirT, -750)), fr = e.eq == 'barUp' ? [0, gp[1], gp[2]] : gp, d = sub(to, fr), l = len(d); h.cab.position.set(...add(fr, mul(d, .5))); h.cab.scale.y = l; h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); }
+        if (h.cab.visible) { const to = e.eq == 'barUp' ? [0, 2350, gp[2]] : e.from ? add([0, 1300, 0], e.from) : add(fx.pt, mul(fx.dirT, -750)), fr = e.eq == 'barUp' ? [0, gp[1], gp[2]] : free ? add(fx.pt, mul(fx.dirT, fx.at == 'elbow' ? -45 : 0)) : gp, d = sub(to, fr), l = len(d); h.cab.position.set(...add(fr, mul(d, .5))); h.cab.scale.y = l; h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); }
       }
     }
     const WORLD = { down: [0, 1, 0], front: [0, 0, -1], up: [0, -1, 0], back: [0, 0, 1], inn: [-1, 0, 0], out: [1, 0, 0] };
+    const arm = Drag.Arm(rig), pin = { hand: X => rig.app(X[5], J.GR), elbow: X => rig.app(X[3], J.EL) };
     return {
-      path, freeState, gear, legs, endPt: X => rig.app(X[5], J.GR), aim: st => [0, 1235 + (A.E && S.mode == 'ex' && A.E.up || 0) * .6, 20], dist: () => 21,
+      path, freeState, gear, legs, endPt: X => rig.app(X[5], J.GR), pin, limbSeg: at => at == 'elbow' ? 3 : 5, held: k => k == 'kE' ? 'elbow' : 'hand', aim: st => [0, 1235 + (A.E && S.mode == 'ex' && A.E.up || 0) * .6, 20], dist: () => 21,
       camUp: (k, L, up) => L < -40 ? 32 : k.startsWith('back') && Math.abs(L) > 40 ? 38 : up,
-      effort: (F, X) => ({ world: WORLD[F.load], pt: rig.app(X[5], J.GR), mag: F.kg, sign: 1 }),
-      solve: (F, fx, g) => rig.activations(clean(F), { f: mul(fx.dirT, -1), g }, F.kg).a,
+      effort(F, X) { const at = F.at == 'elbow' && (F.load == 'own' ? F.src : F.load) == 'auto' ? 'elbow' : 'hand'; return { world: WORLD[F.load], at, pt: pin[at](X), mag: F.kg, sign: 1 }; }, // усилие приложено там, за что тянут
+      solve: (F, fx, g) => rig.activations(clean(F), { f: mul(fx.dirT, -1), at: fx.at, g }, F.kg).a,
       pts: { kE: X => rig.app(X[3], J.EL), kW: X => rig.app(X[5], J.UH) },
-      step: {
-        kE(F, a, b) { const e = F.el * D, p = F.pl * D, d = [-Math.sin(e) * Math.cos(p), -Math.cos(e), Math.sin(e) * Math.sin(p)], e1 = norm(cross(Math.abs(d[1]) < .9 ? [0, 1, 0] : [0, 0, 1], d)), e2 = cross(d, e1), n = qrot(qax(e1, a * D), qrot(qax(e2, b * D), d)), el = Math.acos(clamp(-n[1], -1, 1)) / D; let pl = F.pl; if (el > 5.5) { pl = Math.atan2(n[2], -n[0]) / D; if (pl < -120) pl += 360; pl = pl > 180 ? 120 : clamp(pl, -90, 120); } return { ...F, el: clamp(el, 5, 170), pl }; },
-        kW: (F, a, b) => ({ ...F, elb: clamp(F.elb + a, 0, 140), rot: F.elb + a > 12 ? clamp(F.rot + b, -80, 90) : F.rot })
-      },
+      grab: (k, F) => arm.grab(k, F), pull: (g, F, ray, dt) => arm.pull(g, F, ray(false), dt),
       enter: () => 'auto'
     };
   }

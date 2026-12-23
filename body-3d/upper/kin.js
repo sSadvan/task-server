@@ -130,12 +130,12 @@ function Rig(M) {
   // Плечо силы каждой мышцы = −dL/dq (принцип виртуальных перемещений), затем минимум Σa².
   const PCSA = { trapU: 5, trapM: 7, trapL: 5, deltA: 9, deltM: 15, deltP: 9, supra: 6, infra: 11, tmin: 4, tmaj: 7, subsc: 14, rhom: 7, lev: 3, serr: 13, lat: 10, pecC: 6, pecS: 11, pmin: 4, bic: 7, brach: 7, corb: 2.5, triL: 7, triS: 14 };
   function activations(P, F, kg) {
-    const X = solve(P), base = lengths(X), warm = [X.scap.ir, X.scap.ti], h = 1 * D, hand0 = app(X[5], J.GR), cg0 = armCG(X), fix = { ...P, qh: X[3].q, dir: X.dir };
+    const X = solve(P), base = lengths(X), warm = [X.scap.ir, X.scap.ti], h = 1 * D, tip = Y => F.at == 'elbow' ? app(Y[3], J.EL) : app(Y[5], J.GR), hand0 = tip(X), cg0 = armCG(X), fix = { ...P, qh: X[3].q, dir: X.dir };
     const u = X.dir, e1 = norm(cross(Math.abs(u[1]) < .9 ? [0, 1, 0] : [0, 0, 1], u)), e2 = cross(u, e1); // две оси подъёма и ось вращения плеча
     const DOF = [e1, e2, u].map(a => ({ ...fix, dw: qax(a, h) })).concat([{ ...fix, sh: P.sh + .06, _h: .06 }, { ...fix, ret: P.ret + .06, _h: .06 }, { ...fix, dUR: 1.5, _h: 1.5 * D }, { ...fix, dEl: 1, _h: h }]);
     const mm = M.muscles, n = mm.length, A = [], b = [], ft = F.f.map(v => v * kg * 9.81), g = F.g.map(v => v * 9.81 * 3.6);
     DOF.forEach((d, k) => {
-      const Y = solve(d, warm), hh = d._h || h, l = lengths(Y), dl = byMuscle(l, (v, j) => -(v - base[j]) / hh / 1000), dh = mul(sub(app(Y[5], J.GR), hand0), 1 / hh / 1000), dc = mul(sub(armCG(Y), cg0), 1 / hh / 1000);
+      const Y = solve(d, warm), hh = d._h || h, l = lengths(Y), dl = byMuscle(l, (v, j) => -(v - base[j]) / hh / 1000), dh = mul(sub(tip(Y), hand0), 1 / hh / 1000), dc = mul(sub(armCG(Y), cg0), 1 / hh / 1000);
       const sc = k == 2 ? .6 : k > 2 && k < 5 ? .35 : k == 5 ? .5 : 1;
       // у локтя сухожилия огибают блок: плечо силы не меньше анатомического
       if (k == 6) mm.forEach((m, i) => { const r = { bic: .028, brach: .02, triL: -.021, triS: -.021 }[m.key]; if (r) dl[i] = r > 0 ? Math.max(dl[i], r) : Math.min(dl[i], r); });
