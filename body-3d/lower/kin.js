@@ -61,7 +61,7 @@ function Rig(M) {
       const old = KEYS.map(k => P[k]); KEYS.forEach((k, i) => P[k] += d[i]); P.kf = clamp(P.kf, 0, 150);
       const g = res(), cg = g.reduce((s, v) => s + v * v, 0); if (cg < c) { f = g; c = cg; l = Math.max(1e-6, l * .3); } else { KEYS.forEach((k, i) => P[k] = old[i]); l *= 5; if (l > 1e6) break; }
     }
-    P.err = Math.sqrt(c); P.toe = Math.max(0, foot.pitch || 0) * .95; return P;
+    P.err = Math.sqrt(c); P.toe = foot.toes !== undefined ? foot.toes : Math.max(0, foot.pitch || 0) * .95; return P;
   }
 
   // точка мягкой ткани: смешивание двойных кватернионов
