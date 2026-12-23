@@ -32,7 +32,7 @@ const byReach = (f, d, lo, hi) => { if (f(lo) <= d) return lo; if (f(hi) >= d) r
 
 // ---------- рука
 function Arm(rig) {
-  const J = rig.J, REST = norm(sub(J.EL, J.GH)), Q0 = fromTo(REST, DOWN), R = dist(J.EL, J.GH), pose = F => { const P = {}; for (const k of ['el', 'pl', 'rot', 'elb', 'pro', 'sh', 'ret', 'lean']) P[k] = F[k]; return rig.solve(P); };
+  const J = rig.J, REST = norm(sub(J.EL, J.GH)), Q0 = fromTo(REST, DOWN), R = dist(J.EL, J.GH), pose = F => { const P = {}; for (const k of ['el', 'pl', 'rot', 'elb', 'pro', 'wf', 'wd', 'sh', 'ret', 'lean']) P[k] = F[k] || 0; return rig.solve(P); };
   // назад рука поднимается невысоко, а поперёк груди — не выше головы
   const top = pl => pl < -10 ? 170 + (pl + 10) * 1.35 : pl > 70 ? 170 - (pl - 70) * 1.4 : 170, back = el => -10 - (170 - el) / 1.35, over = el => 70 + (170 - el) / 1.4;
   // ориентация плечевой кости -> углы в пределах подвижности

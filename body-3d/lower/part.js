@@ -31,13 +31,13 @@
   }
     // ---------- снаряды: всё, что касается тела, ложится на поверхность мышц (fit.js)
     const SEAT = (z0, z1, hv = 220) => c => ({ o: [0, c.st.root.y - 60, c.st.root.z + (z0 + z1) / 2], n: [0, 1, 0], u: [0, 0, 1], hu: (z1 - z0) / 2, hv, segs: [0, 1], tilt: .12 });
-    const BACK = (y0, y1, hv = 150) => c => ({ o: c.W([0, (y0 + y1) / 2, -60]), n: c.dir([0, 0, 1]), u: c.dir([0, 1, 0]), hu: (y1 - y0) / 2, hv, segs: [0, 6], tilt: .14 });
+    const BACK = (y0, y1, hv = 150) => c => ({ o: c.W([0, (y0 + y1) / 2, -60]), n: c.dir([0, 0, 1]), u: c.dir([0, 1, 0]), hu: (y1 - y0) / 2, hv, segs: [0, 7], tilt: .14 });
     // точка и направление в системе кости правой ноги
     const on = (c, i, p) => c.W(rig.app(c.X[0][i], p)), to = (c, i, v) => c.dir(qrot(c.X[0][i].q, v)), thigh = k => lerp3(J.HJ, J.KN, k), shin = up => add(J.AN, [0, up, 0]);
     const flatX = p => [0, p[1], p[2]], plan = v => norm([0, v[1], v[2]]);
     const SHIN = (up, side, r, solo) => c => ({ o: solo ? on(c, 3, shin(up)) : flatX(on(c, 3, shin(up))), n: plan(to(c, 3, [0, 0, side])), ax: XA, r, hl: solo ? 80 : 230, segs: [3, 4, 5], halves: solo ? [0] : [0, 1] });
     const THIGH = (k, r, solo) => c => ({ o: solo ? on(c, 1, thigh(k)) : flatX(on(c, 1, thigh(k))), n: plan(to(c, 1, [0, 0, -1])), ax: XA, r, hl: solo ? 80 : 230, segs: [1, 2, 3], halves: solo ? [0] : [0, 1] });
-    const TRAP = c => ({ o: c.W([0, 1440, -60]), n: c.dir([0, 0, 1]), ax: XA, r: 16, hl: 190, segs: [0, 6] });
+    const TRAP = c => ({ o: c.W([0, 1440, -60]), n: c.dir([0, 0, 1]), ax: XA, r: 16, hl: 190, segs: [0, 7] });
     function gear(st, X, fx) {
       const { padOf, rollOf, tube } = kit, fit = A.fit, cur = st, free = S.mode == 'free', E = A.E, cam = kit.cam, ctl = kit.ctl, F = S.F, W = p => Kin.app(rig.root(cur.root), p), r = rig.root(cur.root), un = p => rig.unroot(r, p), ln = cur.root.lean * D, sh = W(J.GH), gx = J.GH[0], ry = cur.root.y, rz = cur.root.z, now = { st, X: A.XX, W, dir: v => qrot(r.q, v) };
       const eq = !free ? E.eq : F.load == 'legx' ? 'ext' : F.load == 'legc' ? 'curlS' : F.load == 'plate' ? 'press' : cur.lie ? 'mat' : null, solo = free, still = { still: true };
@@ -52,12 +52,12 @@
       if (eq == 'hands') { // гриф скользит вдоль ног, не заходя в них
         const L = (la + lf) * .985, f = fit.hang('grip', L, 20, 470, [0, 1, 2, 3, 4]), y = sh[1] - L * Math.cos(f), z = sh[2] + L * Math.sin(f); place3(bar, [0, y, z]); hand = un([gx - (E.id == 'sumo' ? -30 : 40), y, z]);
       }
-      if (eq == 'hip') { const p = fit.roll('sleeve', rollOf('sleeve', 40, 380), c => ({ o: c.W([0, 905, 140]), n: c.dir([0, 0, -1]), ax: XA, r: 40, hl: 190, segs: [0, 1] })); place3(bar, p); hand = un([gx - 90, p[1] + 10, p[2]]); const b = fit.pad('bench', padOf('bench', 900, 90, 290), c => ({ o: [0, 340, -555], n: [0, 1, 0], u: [0, 0, 1], hu: 145, hv: 450, segs: [0, 6] }), still); for (const x of [-360, 360]) { tube('b' + x, [x, b.p[1] - 46, -555], [x, 12, -555], 20); tube('c' + x, [x, 14, -690], [x, 14, -420], 14); } }
+      if (eq == 'hip') { const p = fit.roll('sleeve', rollOf('sleeve', 40, 380), c => ({ o: c.W([0, 905, 140]), n: c.dir([0, 0, -1]), ax: XA, r: 40, hl: 190, segs: [0, 1] })); place3(bar, p); hand = un([gx - 90, p[1] + 10, p[2]]); const b = fit.pad('bench', padOf('bench', 900, 90, 290), c => ({ o: [0, 340, -555], n: [0, 1, 0], u: [0, 0, 1], hu: 145, hv: 450, segs: [0, 7] }), still); for (const x of [-360, 360]) { tube('b' + x, [x, b.p[1] - 46, -555], [x, 12, -555], 20); tube('c' + x, [x, 14, -690], [x, 14, -420], 14); } }
       if (eq == 'db') { const L = (la + lf) * .985; const hx = [0, 1].map(k => { const s = k ? 1 : -1, p = fit.roll('db' + k, null, c => { const g = c.W(J.GH); return { o: [s * 215, g[1] - L, g[2]], n: [-s, 0, 0], ax: [0, 0, 1], r: 60, hl: 135, segs: [0, 1], halves: [k] }; }, { gap: 6 }); return -Math.max(213, Math.abs(p[0])); });
         const y = x => sh[1] - Math.sqrt(L * L - (x - gx) ** 2); hand = un([hx[0], y(hx[0]), sh[2]]); hand2 = un([hx[1], y(hx[1]), sh[2]]); halves.forEach((h, i) => { h.db.visible = true; h.db.position.set(...(i ? hand2 : hand)); h.db.quaternion.setFromUnitVectors(Y, V(rig.unroot({ q: r.q, t: [0, 0, 0] }, [0, 0, 1]))); }); }
       if (eq == 'ext') { sit(-170, 230); arms(roller('rollF', SHIN(75, -1, 42, solo))); grips(); }
       if (eq == 'curlS') { sit(-170, 190); arms(roller('rollB', SHIN(80, 1, 42, solo))); roller('rollT', THIGH(.8, 42, solo)); grips(); }
-      if (eq == 'curlP') { const a = fit.pad('hips', padOf('hips', 440, 80, 460), c => ({ o: [0, c.st.root.y - 90, c.st.root.z - 120], n: [0, 1, 0], u: [0, 0, 1], hu: 230, hv: 220, segs: [0, 1], tilt: .2 }), still), b = fit.pad('chest', padOf('chest', 300, 80, 470), c => ({ o: [0, c.st.root.y - 120, c.st.root.z + 390], n: [0, 1, 0], u: [0, 0, 1], hu: 235, hv: 150, segs: [0, 6], tilt: .2 }), still); post(a); tube('strut', [0, b.p[1] - 46, b.p[2] + 60], [0, 14, b.p[2] + 60], 24); tube('strut2', [0, 14, b.p[2] + 60], [0, 14, a.p[2]], 14); arms(roller('rollB', SHIN(75, 1, 42))); hand = [-262, 1430, 330]; pole = [-1, 0, 0]; }
+      if (eq == 'curlP') { const a = fit.pad('hips', padOf('hips', 440, 80, 460), c => ({ o: [0, c.st.root.y - 90, c.st.root.z - 120], n: [0, 1, 0], u: [0, 0, 1], hu: 230, hv: 220, segs: [0, 1], tilt: .2 }), still), b = fit.pad('chest', padOf('chest', 300, 80, 470), c => ({ o: [0, c.st.root.y - 120, c.st.root.z + 390], n: [0, 1, 0], u: [0, 0, 1], hu: 235, hv: 150, segs: [0, 7], tilt: .2 }), still); post(a); tube('strut', [0, b.p[1] - 46, b.p[2] + 60], [0, 14, b.p[2] + 60], 24); tube('strut2', [0, 14, b.p[2] + 60], [0, 14, a.p[2]], 14); arms(roller('rollB', SHIN(75, 1, 42))); hand = [-262, 1430, 330]; pole = [-1, 0, 0]; }
       if (eq == 'press') {
         const T = 20 * D, u = [0, -Math.sin(T), Math.cos(T)], n = [0, Math.cos(T), Math.sin(T)];
         const a = fit.pad('under', padOf('under', 400, 70, 230), c => ({ o: c.W([0, 790, -20]), n: c.dir(n), u: c.dir(u), hu: 115, hv: 200, segs: [0, 1], tilt: .12 }), still), b = fit.pad('back', padOf('backL', 320, 70, 540), BACK(1040, 1580), still);
@@ -81,7 +81,7 @@
       if (eq == 'hang') { hand = un([gx - 60, sh[1] + la + lf - 12, sh[2]]); pole = [-1, 0, .2]; place3(roll, [0, sh[1] + la + lf, sh[2]]); roll.scale.set(.3, 2, .3); } else roll.scale.set(1, 1, 1);
       if (!eq && E && !free && E.pose) { hand = [gx - 70, 930, 110]; pole = [-1, 0, -.4]; }
       halves.forEach((h, i) => reach(h, i && hand2 || hand, i && pole2 || pole));
-      if (eq == 'mat') { const z = ln > 0 ? 330 : -330; post(fit.pad('mat', padOf('mat', 440, 80, 1100), c => ({ o: [0, c.st.root.y - 100, c.st.root.z + z], n: [0, 1, 0], u: [0, 0, 1], hu: 550, hv: 220, segs: [0, 1, 6] }))); }
+      if (eq == 'mat') { const z = ln > 0 ? 330 : -330; post(fit.pad('mat', padOf('mat', 440, 80, 1100), c => ({ o: [0, c.st.root.y - 100, c.st.root.z + z], n: [0, 1, 0], u: [0, 0, 1], hu: 550, hv: 220, segs: [0, 1, 7] }))); }
       if (free && fx && !fx.stance && F.load != 'plate' && F.load != 'legx' && F.load != 'legc' && F.kg) { const h = halves[0]; if (fx.at == 'knee') cuffK(); else if (fx.at != 'ball') strap(52); if (F.load != 'down') { const a = fx.pt, d = mul(fx.dirT, -900), s = fx.at == 'ball' ? 0 : fx.at == 'knee' ? 80 / 900 : 50 / 900; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5 + s / 2))); h.cab.scale.y = 900 * (1 - s); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); } }
     }
     const mix = kit.mix;

@@ -70,23 +70,28 @@ function Rig(M) {
     X[4] = { q: qm(X[3].q, uLoc.q), t: app(X[3], uLoc.t) };
     const rAx = norm(sub(J.UH, J.RH)), rLoc = about(qax(rAx, P.pro * PRO * D), J.RH);
     X[5] = { q: qm(X[4].q, rLoc.q), t: app(X[4], rLoc.t) };
+    // кисть в запястье: сначала отведение (к большому пальцу +), потом сгибание (к ладони +)
+    const hLoc = about(qm(qax(WF, (P.wf || 0) * D), qax(WD, (P.wd || 0) * D)), J.WR);
+    X[6] = { q: qm(X[5].q, hLoc.q), t: app(X[5], hLoc.t) };
     X.scap = { ur: r.ur, ir, ti }; X.dir = dir;
-    // двойные кватернионы с непрерывным знаком вдоль цепи Т→К→Л→П→Л→Л
-    const par = [0, 0, 1, 2, 3, 4];
-    for (let i = 0; i < 6; i++) {
+    // двойные кватернионы с непрерывным знаком вдоль цепи Т→К→Л→П→Л→Л→К
+    const par = [0, 0, 1, 2, 3, 4, 5];
+    for (let i = 0; i < 7; i++) {
       let q = X[i].q; const p = X[par[i]].q;
       if (i && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3] < 0) q = q.map(v => -v);
       X[i].q = q; const t = X[i].t, d = qm([t[0], t[1], t[2], 0], q); X[i].d = [d[0] / 2, d[1] / 2, d[2] / 2, d[3] / 2];
     }
     return X;
   }
-  const FLEX = qrot(qax(J.EA, .3), sub(J.UH, J.EL))[2] > sub(J.UH, J.EL)[2] ? 1 : -1, PRO = M.pro || 1;
+  const FLEX = qrot(qax(J.EA, .3), sub(J.UH, J.EL))[2] > sub(J.UH, J.EL)[2] ? 1 : -1, PRO = -1; // пронация: ладонь опущенной руки поворачивается спереди к бедру и назад
+  const FA = norm(sub(J.WR, mul(add(J.RH, J.EL), .5))), WF = (() => { const a = norm(sub(J.GA, mul(FA, dot(J.GA, FA)))); return qrot(qax(a, .1), sub(J.GR, J.WR))[2] > J.GR[2] - J.WR[2] ? a : mul(a, -1); })();
+  const WD = (() => { const a = norm(cross(FA, WF)); return qrot(qax(a, .1), FA)[0] < FA[0] ? a : mul(a, -1); })();
 
   // точка мягкой ткани: смешивание двойных кватернионов
   const skin = (X, p, w) => skinQ(X, p, w)[0];
   function skinQ(X, p, w) {
     let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0;
-    for (let i = 0; i < 6; i++) { const k = w[i]; if (!k) continue; const q = X[i].q, u = X[i].d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; }
+    for (let i = 0; i < 7; i++) { const k = w[i]; if (!k) continue; const q = X[i].q, u = X[i].d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; }
     const n = 1 / Math.hypot(a, b, c, d); a *= n; b *= n; c *= n; d *= n; e *= n; f *= n; g *= n; h *= n;
     const r = qrot([a, b, c, d], p);
     return [[r[0] + 2 * (d * e - a * h + b * g - c * f), r[1] + 2 * (d * f - b * h + c * e - a * g), r[2] + 2 * (d * g - c * h + a * f - b * e)], [a, b, c, d]];
@@ -128,23 +133,28 @@ function Rig(M) {
   // --- оценка работы мышц в произвольной позе --------------------------------------------------
   // Обобщённые координаты: 3 поворота плечевой кости, подъём/сведение/ротация лопатки, локоть.
   // Плечо силы каждой мышцы = −dL/dq (принцип виртуальных перемещений), затем минимум Σa².
-  const PCSA = { trapU: 5, trapM: 7, trapL: 5, deltA: 9, deltM: 15, deltP: 9, supra: 6, infra: 11, tmin: 4, tmaj: 7, subsc: 14, rhom: 7, lev: 3, serr: 13, lat: 10, pecC: 6, pecS: 11, pmin: 4, bic: 7, brach: 7, corb: 2.5, triL: 7, triS: 14 };
+  const PCSA = { trapU: 5, trapM: 7, trapL: 5, deltA: 9, deltM: 15, deltP: 9, supra: 6, infra: 11, tmin: 4, tmaj: 7, subsc: 14, rhom: 7, lev: 3, serr: 13, lat: 10, pecC: 6, pecS: 11, pmin: 4, bic: 7, brach: 7, corb: 2.5, triL: 7, triS: 14, brad: 3, flex: 14, ext: 9, pron: 3.5, supi: 3 };
+  // плечи силы предплечья, м: сгиб локтя (+), пронация (+), сгиб кисти к ладони (+)
+  const FORE = { brad: [.05, 0, 0], flex: [.006, .002, .015], ext: [.008, 0, -.013], pron: [.01, .009, 0], supi: [0, -.008, 0], bic: [0, -.009, 0] };
   function activations(P, F, kg) {
-    const X = solve(P), base = lengths(X), warm = [X.scap.ir, X.scap.ti], h = 1 * D, tip = Y => F.at == 'elbow' ? app(Y[3], J.EL) : app(Y[5], J.GR), hand0 = tip(X), cg0 = armCG(X), fix = { ...P, qh: X[3].q, dir: X.dir };
+    const X = solve(P), base = lengths(X), warm = [X.scap.ir, X.scap.ti], h = 1 * D, tip = Y => F.at == 'elbow' ? app(Y[3], J.EL) : app(Y[6], J.GR), hand0 = tip(X), cg0 = armCG(X), fix = { ...P, qh: X[3].q, dir: X.dir };
     const u = X.dir, e1 = norm(cross(Math.abs(u[1]) < .9 ? [0, 1, 0] : [0, 0, 1], u)), e2 = cross(u, e1); // две оси подъёма и ось вращения плеча
-    const DOF = [e1, e2, u].map(a => ({ ...fix, dw: qax(a, h) })).concat([{ ...fix, sh: P.sh + .06, _h: .06 }, { ...fix, ret: P.ret + .06, _h: .06 }, { ...fix, dUR: 1.5, _h: 1.5 * D }, { ...fix, dEl: 1, _h: h }]);
+    const DOF = [e1, e2, u].map(a => ({ ...fix, dw: qax(a, h) })).concat([{ ...fix, sh: P.sh + .06, _h: .06 }, { ...fix, ret: P.ret + .06, _h: .06 }, { ...fix, dUR: 1.5, _h: 1.5 * D }, { ...fix, dEl: 1, _h: h }, { ...fix, pro: P.pro + 1, _h: h }, { ...fix, wf: (P.wf || 0) + 1, _h: h }]), nd = DOF.length;
     const mm = M.muscles, n = mm.length, A = [], b = [], ft = F.f.map(v => v * kg * 9.81), g = F.g.map(v => v * 9.81 * 3.6);
     DOF.forEach((d, k) => {
       const Y = solve(d, warm), hh = d._h || h, l = lengths(Y), dl = byMuscle(l, (v, j) => -(v - base[j]) / hh / 1000), dh = mul(sub(tip(Y), hand0), 1 / hh / 1000), dc = mul(sub(armCG(Y), cg0), 1 / hh / 1000);
-      const sc = k == 2 ? .6 : k > 2 && k < 5 ? .35 : k == 5 ? .5 : 1;
+      const sc = k == 2 ? .6 : k > 2 && k < 5 ? .35 : k == 5 ? .5 : k == 7 ? .8 : 1;
       // у локтя сухожилия огибают блок: плечо силы не меньше анатомического
       if (k == 6) mm.forEach((m, i) => { const r = { bic: .028, brach: .02, triL: -.021, triS: -.021 }[m.key]; if (r) dl[i] = r > 0 ? Math.max(dl[i], r) : Math.min(dl[i], r); });
+      if (k >= 6) mm.forEach((m, i) => { const r = FORE[m.key], s = Math.sin(clamp(P.elb, 0, 130) * D); if (r && (k > 6 || m.key != 'bic')) dl[i] = k == 6 ? r[0] * (.35 + .65 * s) : k == 7 ? (m.key == 'bic' ? r[1] * (.3 + .7 * s) : r[1]) : r[2]; else if (k > 6) dl[i] = 0; });
       // лопаточные степени свободы частично держат связки и опора на рёбра
-      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 95 * dl[i] * sc)); b.push(-(dot(ft, dh) + dot(g, dc)) * sc);
+      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 95 * dl[i] * sc)); b.push(-(dot(ft, dh) + dot(g, dc)) * sc * (k == 7 ? .3 : 1)); // снаряд лежит в ладони посередине и почти не скручивает предплечье
     });
     // проекция градиента: min Σa² + W·|Aa−b|², 0≤a≤1
+    // ладонью вниз лучевая кость уводит сухожилие бицепса, и мозг меньше его включает (ЭМГ трёх хватов): его работа «дороже», долю берут плечелучевая и плечевая
+    const pd = sst(clamp(P.pro, 0, 160), 0, 150), cost = mm.map(m => m.key == 'bic' ? 1 + .9 * pd : m.key == 'brad' ? 1 - .25 * pd : 1);
     const a = new Float64Array(n), W = .06, H = [], c = [];
-    for (let i = 0; i < n; i++) { H[i] = []; let s = 0; for (let k = 0; k < 7; k++) s += A[k][i] * b[k]; c[i] = W * s; for (let j = 0; j < n; j++) { let v = i == j ? 1 : 0; for (let k = 0; k < 7; k++) v += W * A[k][i] * A[k][j]; H[i][j] = v; } }
+    for (let i = 0; i < n; i++) { H[i] = []; let s = 0; for (let k = 0; k < nd; k++) s += A[k][i] * b[k]; c[i] = W * s; for (let j = 0; j < n; j++) { let v = i == j ? cost[i] : 0; for (let k = 0; k < nd; k++) v += W * A[k][i] * A[k][j]; H[i][j] = v; } }
     for (let it = 0; it < 220; it++) for (let i = 0; i < n; i++) { if (!PCSA[mm[i].key]) continue; let s = c[i]; for (let j = 0; j < n; j++) if (j != i) s -= H[i][j] * a[j]; a[i] = clamp(s / H[i][i], 0, 1); }
     // вращательная манжета центрирует головку при любой работе дельты
     const ix = k => mm.findIndex(m => m.key == k), dl = Math.max(a[ix('deltA')], a[ix('deltM')], a[ix('deltP')]);
@@ -152,13 +162,13 @@ function Rig(M) {
     const err = A.map((r, k) => r.reduce((s, v, i) => s + v * a[i], 0) - b[k]);
     return { a, X, A, b, err };
   }
-  const armCG = X => add(mul(app(X[3], lerp3(J.GH, J.EL, .5)), .55), mul(app(X[5], lerp3(J.RH, J.GR, .6)), .45));
+  const armCG = X => add(mul(app(X[3], lerp3(J.GH, J.EL, .5)), .55), mul(app(X[5], lerp3(J.RH, J.WR, .8)), .45));
   function lerp3(a, b, t) { return add(mul(a, 1 - t), mul(b, t)); }
   { // поза покоя (как в атласе): опорные длины и формы
-    const I = [0, 1, 2, 3, 4, 5].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
+    const I = [0, 1, 2, 3, 4, 5, 6].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
     lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN, mid: ['rhom', 'trapM', 'trapL', 'lat'] }); offsets(I, tmp); shape.rest(tmp);
   }
-  return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M };
+  return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about };
 }
 root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
 })(typeof window == 'undefined' ? globalThis : window);

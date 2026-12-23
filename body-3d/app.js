@@ -64,14 +64,14 @@ async function boot(saved) {
     const group = new T3.Group(), body = new T3.Group(); body.scale.setScalar(.01); body.position.set(0, -HP[1] / 100, -HP[2] / 100); group.add(body); group.visible = false; scene.add(group);
     const arr = v => new Float32Array(NM).fill(v), col = new Float32Array(NM * 3); MU.forEach((m, i) => new T3.Color(INFO[m.key] ? INFO[m.key].c : '#b9a99c').convertSRGBToLinear().toArray(col, i * 3));
     const mkTex = () => { const t = new T3.DataTexture(new Float32Array(K * N * 4), K, N, T3.RGBAFormat, T3.FloatType); t.magFilter = t.minFilter = T3.NearestFilter; return t; };
-    const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) } }), UH = [own(), own()];
+    const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) } }), UH = [own(), own()];
     const U = { uMass: { value: .3 }, uVis: { value: arr(1) }, uSel: { value: arr(0) }, uCol: { value: col }, uMode: { value: 0 }, uBias: { value: Float32Array.from(MU, m => (cfg.bias[m.key] || 0) / 100) }, uHas: { value: Float32Array.from(MU, m => m.strands[1] ? 1 : 0) } };
-  const VS = `attribute vec3 mo,w0,w1;attribute vec4 ma,mb;attribute float ms;
-uniform sampler2D uT;uniform vec4 uR[6],uD[6];uniform float uMass,uPass,uAct[${NM}],uVis[${NM}],uHas[${NM}],uBias[${NM}];
+  const VS = `attribute vec3 mo,w0;attribute vec4 w1,ma,mb;attribute float ms;
+uniform sampler2D uT;uniform vec4 uR[7],uD[7];uniform float uMass,uPass,uAct[${NM}],uVis[${NM}],uHas[${NM}],uBias[${NM}];
 varying float vS,vA,vTn;varying float vM;varying float vTt;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec4 gQ,gE;int gI;
-void prep(){gI=int(mb.w+.5);gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5];float n=1./length(gQ);gQ*=n;gE*=n;}
+void prep(){gI=int(mb.w+.5);gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5]+w1.w*uR[6];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5]+w1.w*uD[6];float n=1./length(gQ);gQ*=n;gE*=n;}
 vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
  if(uHas[gI]>.5){float x=t*${(K - 1).toFixed(1)};int k=min(int(x),${K - 2});float f=x-float(k);int a=int(mb.x+.5),b=int(mb.y+.5);
   o=mix(mix(texelFetch(uT,ivec2(k,a),0),texelFetch(uT,ivec2(k+1,a),0),f),mix(texelFetch(uT,ivec2(k,b),0),texelFetch(uT,ivec2(k+1,b),0),f),mb.z/255.);}
@@ -102,8 +102,8 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const depthMat = h => patch(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }), 0, null, h);
   const idMat = h => patch(new T3.MeshBasicMaterial({ side: T3.DoubleSide }), 0, f => 'varying float vM;\n' + f.replace('#include <output_fragment>', 'gl_FragColor=vec4((vM+1.)/255.,0.,0.,1.);'), h);
 
-    const mg = new T3.BufferGeometry(), at = (n, a, c, nz) => mg.setAttribute(n, new T3.BufferAttribute(a, c, nz)), w = view('mw'), nv = w.length / 6, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4);
-    for (let i = 0; i < nv; i++) for (let a = 0; a < 3; a++) { w0[i * 4 + a] = w[i * 6 + a]; w1[i * 4 + a] = w[i * 6 + 3 + a]; }
+    const mg = new T3.BufferGeometry(), at = (n, a, c, nz) => mg.setAttribute(n, new T3.BufferAttribute(a, c, nz)), w = view('mw'), SG = M.seg || 6, nv = w.length / SG, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4);
+    for (let i = 0; i < nv; i++) for (let a = 0; a < SG; a++) (a < 3 ? w0 : w1)[i * 4 + (a < 3 ? a : a - 3)] = w[i * SG + a];
     const mpos = pos('mp'); at('position', mpos, 3); at('normal', unit('mn'), 3); at('mo', unit('mo'), 3); at('w0', w0, 4, true); at('w1', w1, 4, true); at('ma', view('ma'), 4, true); at('mb', view('mb'), 4); at('ms', view('ms'), 1); mg.setIndex(new T3.BufferAttribute(view('mi'), 1));
     const bgs = {}, bg = n => { if (bgs[n]) return bgs[n]; const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(pos('b' + n + 'p'), 3)); g.setAttribute('normal', new T3.BufferAttribute(unit('b' + n + 'n'), 3)); g.setIndex(new T3.BufferAttribute(view('b' + n + 'i'), 1)); return bgs[n] = g; };
     mesh(bg(cfg.bones.mid), boneMat, body); const ghosts = [];
@@ -113,7 +113,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       const m = mesh(mg, muscleMat(hi), g, idMat(hi)); m.customDepthMaterial = depthMat(hi); const gh = mesh(mg, ghostMat(hi), g); gh.castShadow = false; gh.renderOrder = 5; gh.visible = false; gh.userData.skip = true; ghosts.push(gh); return h;
     });
     // точки подписей на поверхности мышц
-    const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * 6, v * 6 + 6)].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
+    const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * SG, v * SG + SG)].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
     const z = () => new Float64Array(NM), A = { name, cfg, M, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
     A.mg = mg; Object.assign(A, cfg.make(A, kit)); A.fit = Fit(A, S, kit, keyShape); A.mk = A.path; A.path = null; return parts[name] = A;
   }
@@ -134,7 +134,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
         un.uLen.value.set(l); if (!h) A.lenPct.set(l);
       }
       un.uT.value.needsUpdate = true; const x = A.XX[h];
-      for (let i = 0; i < 6; i++) { un.uR.value[i].fromArray(x[i].q); un.uD.value[i].fromArray(x[i].d); const m = A.halves[h].b[i]; if (m) { m.matrix.compose(V(x[i].t), Qt(x[i].q), ONE); m.matrixWorldNeedsUpdate = true; } }
+      for (let i = 0; i < x.length; i++) { un.uR.value[i].fromArray(x[i].q); un.uD.value[i].fromArray(x[i].d); const m = A.halves[h].b[i]; if (m) { m.matrix.compose(V(x[i].t), Qt(x[i].q), ONE); m.matrixWorldNeedsUpdate = true; } }
     }
     X = A.XX[0]; A.group.rotation.x = st.root.lean * Kin.D; A.group.position.set(0, st.root.y / 100, st.root.z / 100);
     const fx = S.mode == 'free' ? effort(st) : null; bar.visible = false; for (const k in props) { props[k].visible = false; }
@@ -171,7 +171,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const poseAt = p => { const u = clamp(p, 0, 1) * NS, i = Math.min(NS - 1, Math.floor(u)), f = u - i, a = A.path[i], b = A.path[i + 1], L = (x, y) => { const o = {}; for (const k in x) o[k] = lerp(x[k], y[k], f); return o; }, P0 = L(a.P[0], b.P[0]); return { root: L(a.root, b.root), kind: a.kind, P: [P0, a.P[1] === a.P[0] ? P0 : L(a.P[1], b.P[1])] }; };
   const lv = (a, p) => p < .5 ? lerp(a[0], a[1], p * 2) : lerp(a[1], a[2], p * 2 - 1);
   const actAt = (e, i, p) => { const k = A.MU[i].key, a = A.INFO[k] && e.a[k]; return a ? lv(a, p) : A.INFO[k] ? .03 : 0; };
-  const actAt2 = (e, i, p) => { if (!e.foot2) return actAt(e, i, p); if (typeof e.o == 'number') return actAt(e, i, p) * e.o; const k = A.MU[i].key, a = e.o && e.o[k]; return k == 'erec' ? actAt(e, i, p) : a ? lv(a, p) : A.INFO[k] ? .05 : 0; };
+  const actAt2 = (e, i, p) => { if (e.k2) return A.INFO[A.MU[i].key] ? .03 : 0; if (!e.foot2) return actAt(e, i, p); if (typeof e.o == 'number') return actAt(e, i, p) * e.o; const k = A.MU[i].key, a = e.o && e.o[k]; return k == 'erec' ? actAt(e, i, p) : a ? lv(a, p) : A.INFO[k] ? .05 : 0; };
   const mark = () => { try { history.replaceState(null, '', '#' + S.part + (S.mode == 'ex' ? '-' + S.ex[S.part] : '')); } catch { } };
   function setEx(id) {
     const E = A.E = A.EX.find(e => e.id == id) || A.EX[0]; S.ex[S.part] = E.id; if (A.pathOf != E.id) { A.path = A.mk(E); A.pathOf = E.id; }
@@ -187,7 +187,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   function aim(az = 0) { // вписывает нужную часть тела между верхом сцены и нижней панелью
     const H = R.domElement.clientHeight || 700, top = small.matches ? 96 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 10 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
     if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? .5 : .3), c[2]); }
-    let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[5], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
+    let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[6], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
       if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|hands|hip)$/.test(eq) ? 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
       const zc = (z0 + z1) / 2, hw = Math.max(...pts.map(p => Math.abs(p[0] * Math.cos(az) - (p[2] - zc) * Math.sin(az)))); b = [Math.min(0, g(1, 1)), g(1, -1) + 60, hw + 150, zc]; } else b = A.box();
     fd = clamp(Math.max((b[1] - b[0]) / 100 / HI / use, b[2] / 50 / HI / cam.aspect) + (b[2] > 400 ? 2 : 1), 12, 58); return new T3.Vector3(0, (b[0] + b[1]) / 200 - sh(fd), b[3] / 100);
@@ -273,7 +273,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const rewind = () => { S.p = A.E.low ? 1 : 0; clock = A.E.low ? .5 : 0; $('scrub').value = S.p * 1000; };
   const go = id => { setEx(id); rewind(); if (!calm) S.play = true; icon(); };
   const opt = e => `<option value="${e.id}">${e.n}</option>`;
-  function fillEx() { $('exS').innerHTML = `<optgroup label="Упражнения">${A.EX.filter(e => !e.pose).map(opt).join('')}</optgroup><optgroup label="Позы на сцене">${A.EX.filter(e => e.pose).map(opt).join('')}</optgroup>`; }
+  function fillEx() { $('exS').innerHTML = `${[...new Set(A.EX.filter(e => !e.pose).map(e => e.g || 'Упражнения'))].map(g => `<optgroup label="${g}">${A.EX.filter(e => !e.pose && (e.g || 'Упражнения') == g).map(opt).join('')}</optgroup>`).join('')}<optgroup label="Позы на сцене">${A.EX.filter(e => e.pose).map(opt).join('')}</optgroup>`; }
   $('exS').onchange = e => go(e.target.value);
   const hop = d => go(A.EX[(A.EX.indexOf(A.E) + d + A.EX.length) % A.EX.length].id); $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
   function drawEx() { $('exS').value = A.E.id; $('tip').textContent = A.E.t; $('tech').hidden = !A.E.tech; $('tech').innerHTML = A.E.tech ? '<h3>Техника</h3><ol>' + A.E.tech.map(t => `<li>${t}</li>`).join('') + '</ol>' : ''; }

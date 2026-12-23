@@ -3,11 +3,11 @@
 (function (root) {
 'use strict';
 const { add, sub, mul, dot, cross, norm, clamp, lerp } = root.Kin;
-const STEP = 4, VOX = 15, GH = 6; // каждый STEP-й кадр пути; одна точка на куб VOX мм; GH — силуэт корпуса
+const STEP = 4, VOX = 15, GH = 7; // каждый STEP-й кадр пути; одна точка на куб VOX мм; 6 — кисть, GH — силуэт корпуса
 root.Fit = function (A, S, kit, keyShape) {
-  const mg = A.mg.attributes, P = mg.position.array, mo = mg.mo.array, w0 = mg.w0.array, w1 = mg.w1.array, ma = mg.ma.array, mb = mg.mb.array, K = A.K, NS = A.NS, by = [[], [], [], [], [], [], []];
-  { const seen = new Set(); for (let v = 0; v < P.length / 3; v++) { const k = Math.floor(P[v * 3] / VOX) + ',' + Math.floor(P[v * 3 + 1] / VOX) + ',' + Math.floor(P[v * 3 + 2] / VOX) + ',' + mb[v * 4 + 3]; if (seen.has(k)) continue; seen.add(k); let s = 0, m = -1; for (let i = 0; i < 6; i++) { const w = i < 3 ? w0[v * 4 + i] : w1[v * 4 + i - 3]; if (w > m) { m = w; s = i; } } by[s].push(v); } }
-  const rigid = [[], [], [], [], [], [], []], thin = (g, n = VOX) => { const p = g.attributes.position.array, seen = new Set(), o = []; for (let i = 0; i < p.length; i += 3) { const k = Math.floor(p[i] / n) + ',' + Math.floor(p[i + 1] / n) + ',' + Math.floor(p[i + 2] / n); if (!seen.has(k)) { seen.add(k); o.push(p[i], p[i + 1], p[i + 2]); } } return o; };
+  const mg = A.mg.attributes, P = mg.position.array, mo = mg.mo.array, w0 = mg.w0.array, w1 = mg.w1.array, ma = mg.ma.array, mb = mg.mb.array, K = A.K, NS = A.NS, by = [[], [], [], [], [], [], [], []];
+  { const seen = new Set(); for (let v = 0; v < P.length / 3; v++) { const k = Math.floor(P[v * 3] / VOX) + ',' + Math.floor(P[v * 3 + 1] / VOX) + ',' + Math.floor(P[v * 3 + 2] / VOX) + ',' + mb[v * 4 + 3]; if (seen.has(k)) continue; seen.add(k); let s = 0, m = -1; for (let i = 0; i < 7; i++) { const w = i < 3 ? w0[v * 4 + i] : w1[v * 4 + i - 3]; if (w > m) { m = w; s = i; } } by[s].push(v); } }
+  const rigid = [[], [], [], [], [], [], [], []], thin = (g, n = VOX) => { const p = g.attributes.position.array, seen = new Set(), o = []; for (let i = 0; i < p.length; i += 3) { const k = Math.floor(p[i] / n) + ',' + Math.floor(p[i + 1] / n) + ',' + Math.floor(p[i + 2] / n); if (!seen.has(k)) { seen.add(k); o.push(p[i], p[i + 1], p[i + 2]); } } return o; };
   A.cfg.bones.move.forEach((n, i) => { if (n) rigid[i].push(...thin(A.bg(n))); }); rigid[0].push(...thin(A.bg(A.cfg.bones.mid))); A.cfg.bones.fixed.forEach(n => rigid[0].push(...thin(A.bg(n)))); (A.ghostGeo || []).forEach(g => rigid[GH].push(...thin(A.bg(g))));
   const ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
   // поза, в которой можно спрашивать точки поверхности в мире, мм
@@ -16,7 +16,7 @@ root.Fit = function (A, S, kit, keyShape) {
     const pts = (h, s) => { const key = h * 10 + s; if (got[key]) return got[key]; const out = [], x = X[h] || X[0], sx = h ? -1 : 1, t = tex && (tex[h] || tex[0]), put = p => { const w = c.W([p[0] * sx, p[1], p[2]]); out.push(w[0], w[1], w[2]); };
       if (s < GH) { const X6 = x[s], r = rigid[s]; for (let i = 0; i < r.length; i += 3) put(add(root.Kin.qrot(X6.q, [r[i], r[i + 1], r[i + 2]]), X6.t)); } else { const r = rigid[GH]; for (let i = 0; i < r.length; i += 3) put([r[i], r[i + 1], r[i + 2]]); }
       if (s < GH) for (const v of by[s]) {
-        const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; for (let k = 0; k < 6; k++) { const w = k < 3 ? w0[v * 4 + k] : w1[v * 4 + k - 3]; if (w) for (let a = 0; a < 4; a++) { q[a] += w * x[k].q[a]; e[a] += w * x[k].d[a]; } } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; }
+        const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; for (let k = 0; k < 7; k++) { const w = k < 3 ? w0[v * 4 + k] : w1[v * 4 + k - 3]; if (w) for (let a = 0; a < 4; a++) { q[a] += w * x[k].q[a]; e[a] += w * x[k].d[a]; } } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; }
         const u = ma[v * 4 + 2] / 255, o = [0, 0, 0, 1]; if (t && A.MU[mb[v * 4 + 3]].strands[1]) { const y = u * (K - 1), k = Math.min(y | 0, K - 2), f = y - k, a = mb[v * 4], b = mb[v * 4 + 1], g = mb[v * 4 + 2] / 255; for (let i = 0; i < 4; i++) o[i] = (t[(a * K + k) * 4 + i] * (1 - f) + t[(a * K + k + 1) * 4 + i] * f) * (1 - g) + (t[(b * K + k) * 4 + i] * (1 - f) + t[(b * K + k + 1) * 4 + i] * f) * g; }
         const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), d = (ma[v * 4] * m + ma[v * 4 + 1] * bul * (1 + m)) / 4, p = [P[v * 3] + mo[v * 3] / 127 * d, P[v * 3 + 1] + mo[v * 3 + 1] / 127 * d, P[v * 3 + 2] + mo[v * 3 + 2] / 127 * d], r = root.Kin.qrot(q, p);
         put([r[0] + 2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]) + o[0], r[1] + 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]) + o[1], r[2] + 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0]) + o[2]]);
