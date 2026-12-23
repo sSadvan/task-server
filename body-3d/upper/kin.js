@@ -140,7 +140,7 @@ function Rig(M) {
     const X = solve(P), base = lengths(X), warm = [X.scap.ir, X.scap.ti], h = 1 * D, tip = Y => F.at == 'elbow' ? app(Y[3], J.EL) : app(Y[6], J.GR), hand0 = tip(X), cg0 = armCG(X), fix = { ...P, qh: X[3].q, dir: X.dir };
     const u = X.dir, e1 = norm(cross(Math.abs(u[1]) < .9 ? [0, 1, 0] : [0, 0, 1], u)), e2 = cross(u, e1); // две оси подъёма и ось вращения плеча
     const DOF = [e1, e2, u].map(a => ({ ...fix, dw: qax(a, h) })).concat([{ ...fix, sh: P.sh + .06, _h: .06 }, { ...fix, ret: P.ret + .06, _h: .06 }, { ...fix, dUR: 1.5, _h: 1.5 * D }, { ...fix, dEl: 1, _h: h }, { ...fix, pro: P.pro + 1, _h: h }, { ...fix, wf: (P.wf || 0) + 1, _h: h }]), nd = DOF.length;
-    const mm = M.muscles, n = mm.length, A = [], b = [], ft = F.f.map(v => v * kg * 9.81), g = F.g.map(v => v * 9.81 * 3.6);
+    const mm = M.muscles, n = mm.length, A = [], b = [], ft = F.f.map(v => v * kg * 9.81), g = F.g.map(v => v * 9.81 * 3.6 * (M.bw || 1));
     DOF.forEach((d, k) => {
       const Y = solve(d, warm), hh = d._h || h, l = lengths(Y), dl = byMuscle(l, (v, j) => -(v - base[j]) / hh / 1000), dh = mul(sub(tip(Y), hand0), 1 / hh / 1000), dc = mul(sub(armCG(Y), cg0), 1 / hh / 1000);
       const sc = k == 2 ? .6 : k > 2 && k < 5 ? .35 : k == 5 ? .5 : k == 7 ? .8 : 1;
@@ -148,7 +148,7 @@ function Rig(M) {
       if (k == 6) mm.forEach((m, i) => { const r = { bic: .028, brach: .02, triL: -.021, triS: -.021 }[m.key]; if (r) dl[i] = r > 0 ? Math.max(dl[i], r) : Math.min(dl[i], r); });
       if (k >= 6) mm.forEach((m, i) => { const r = FORE[m.key], s = Math.sin(clamp(P.elb, 0, 130) * D); if (r && (k > 6 || m.key != 'bic')) dl[i] = k == 6 ? r[0] * (.35 + .65 * s) : k == 7 ? (m.key == 'bic' ? r[1] * (.3 + .7 * s) : r[1]) : r[2]; else if (k > 6) dl[i] = 0; });
       // лопаточные степени свободы частично держат связки и опора на рёбра
-      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 95 * dl[i] * sc)); b.push(-(dot(ft, dh) + dot(g, dc)) * sc * (k == 7 ? .3 : 1)); // снаряд лежит в ладони посередине и почти не скручивает предплечье
+      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 95 * (M.str || 1) * dl[i] * sc)); b.push(-(dot(ft, dh) + dot(g, dc)) * sc * (k == 7 ? .3 : 1)); // снаряд лежит в ладони посередине и почти не скручивает предплечье
     });
     // проекция градиента: min Σa² + W·|Aa−b|², 0≤a≤1
     // ладонью вниз лучевая кость уводит сухожилие бицепса, и мозг меньше его включает (ЭМГ трёх хватов): его работа «дороже», долю берут плечелучевая и плечевая
@@ -170,5 +170,5 @@ function Rig(M) {
   }
   return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about };
 }
-root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
+root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, qfromto, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
 })(typeof window == 'undefined' ? globalThis : window);

@@ -20,7 +20,7 @@ const about = (q, p, p2) => ({ q, t: sub(p2 || p, qrot(q, p)) });
 const app = (X, v) => add(qrot(X.q, v), X.t);
 
 function Rig(M) {
-  const J = M.joints, HP = [0, J.HJ[1], J.HJ[2]], XA = [1, 0, 0], YA = [0, 1, 0], ZA = [0, 0, 1];
+  const J = M.joints, bw = M.bw || 1, HP = [0, J.HJ[1], J.HJ[2]], XA = [1, 0, 0], YA = [0, 1, 0], ZA = [0, 0, 1];
   const sgn = (ax, p, c, k, dir) => (qrot(qax(ax, .2), sub(p, c))[k] - (p[k] - c[k])) * dir > 0 ? 1 : -1;
   const FL = sgn(J.KA, J.AN, J.KN, 2, -1), DF = sgn(J.AA, J.MT, J.AN, 1, 1), TX = sgn(J.MA, add(J.MT, [0, 0, 30]), J.MT, 1, 1), IV = norm([0, .25, 1]);
   const comp = (a, b) => ({ q: qm(a.q, b.q), t: app(a, b.t) });
@@ -121,7 +121,7 @@ function Rig(M) {
       // у колена плечо силы не меньше анатомического: надколенник и мыщелки работают как блок
       if (k == 3) mm.forEach((m, i) => { const r = ARM[m.key]; if (r === 0) dl[i] = 0; else if (r) dl[i] = r < 0 ? Math.min(dl[i], r) : Math.max(dl[i], r); });
       if (k < 3) { const e = [e1, e2, ax][k], q = Math.sin(clamp(P.hf, 0, 110) * D) * -e[1]; mm.forEach((m, i) => { const r = { gmaxL: .045, gmaxU: .035 }[m.key]; if (r) dl[i] += r * q; const o = { tfl: -.05, gmed: -.015, gmin: -.012 }[m.key]; if (o) dl[i] += o * e[0]; }); } // в согнутом бедре большая ягодичная ещё и разводит колени
-      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 75 * dl[i] * SC[k])); b.push(-(dot(F.f, w[0]) + arm + dot(F.g, w[1]) * 7.5 * 9.81 + dot(F.g, w[2]) * 4.6 * 9.81) * SC[k]);
+      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 75 * (M.str || 1) * dl[i] * SC[k])); b.push(-(dot(F.f, w[0]) + arm + dot(F.g, w[1]) * 7.5 * bw * 9.81 + dot(F.g, w[2]) * 4.6 * bw * 9.81) * SC[k]);
      
     });
     const a = new Float64Array(n), W = .02, H = [], c = [];

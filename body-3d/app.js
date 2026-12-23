@@ -2,12 +2,12 @@
 // Общее ядро страницы: сцена, материалы, проигрывание, панель. Верх и низ тела описаны в upper/part.js и lower/part.js.
 const $ = id => document.getElementById(id), { clamp, lerp, sst, qrot, qinv, qax, app, add, sub, mul, dot, len, norm } = Kin, T3 = THREE;
 const small = matchMedia('(max-width:820px)'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CFG = window.PARTS, NAMES = ['upper', 'lower'], NS = 24;
-const S = window.S = { part: 'upper', mode: 'ex', ex: { upper: 'lateral', lower: 'squat' }, play: !calm, spd: 1, p: 0, color: 'work', layer: 'all', mass: 45, full: false, sel: null, hide: [], free: { upper: { ...CFG.upper.free }, lower: { ...CFG.lower.free } }, get F() { return this.free[this.part]; } };
+const S = window.S = { body: 'm', part: 'upper', mode: 'ex', ex: { upper: 'lateral', lower: 'squat' }, play: !calm, spd: 1, p: 0, color: 'work', layer: 'all', mass: 45, full: false, sel: null, hide: [], free: { upper: { ...CFG.upper.free }, lower: { ...CFG.lower.free } }, get F() { return this.free[this.part]; } };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
 
 async function boot(saved) {
-  if (saved && saved.free && saved.free.upper) for (const k of ['part', 'mode', 'ex', 'play', 'spd', 'p', 'color', 'layer', 'mass', 'full', 'free']) if (k in saved) S[k] = saved[k];
-  const hash = location.hash.slice(1).split('-'), hid = hash.slice(1).join('-'); if (NAMES.includes(hash[0])) { S.part = hash[0]; if (DATA[S.part].EX.some(e => e.id == hid)) { S.ex[S.part] = hid; S.mode = 'ex'; } }
+  if (saved && saved.free && saved.free.upper) for (const k of ['body', 'part', 'mode', 'ex', 'play', 'spd', 'p', 'color', 'layer', 'mass', 'full', 'free']) if (k in saved) S[k] = saved[k];
+  const hash = location.hash.slice(1).split('-'); if (hash[0] == 'w') { S.body = 'f'; hash.shift(); } else if (NAMES.includes(hash[0])) S.body = 'm'; const hid = hash.slice(1).join('-'); if (NAMES.includes(hash[0])) { S.part = hash[0]; if (DATA[S.part].EX.some(e => e.id == hid)) { S.ex[S.part] = hid; S.mode = 'ex'; } }
 
   // ---------- сцена (1 единица = 10 см, пол на нуле)
   const el = $('stage'), R = new T3.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -51,15 +51,22 @@ async function boot(saved) {
   const kit = { T3, V, Y, ONE, HP, cyl, box, steel, frame: frame_, glass, chrome, world, bar, disc, props, ghost, place, quad, mix, rootX, cam, ctl, padOf, rollOf, basis, axis, tube };
 
   // ---------- одна половина тела: сетки, материалы, решатель
-  const parts = {}, loading = {};
-  const mount = name => loading[name] || (loading[name] = build(name).catch(e => { delete loading[name]; throw e; }));
-  async function build(name) {
+  // У каждого тела свои сетки, каркас и решатель; женское перестраивается из тех же данных (body.js), второй раз ничего не скачивается
+  const bodies = { m: { parts: {}, loading: {} }, f: { parts: {}, loading: {} } }, RAW = {}; let { parts, loading } = bodies[S.body];
+  const mount = (name, sex = S.body) => { const L = bodies[sex].loading; return L[name] || (L[name] = build(name, sex).catch(e => { delete L[name]; throw e; })); };
+  const unpack = name => RAW[name] || (RAW[name] = (async () => {
     if (!(window.MODELS || {})[name]) await script(name + '/model.js');
-    const M = MODELS[name], cfg = CFG[name], { INFO, GROUPS, EX } = DATA[name], bytes = Uint8Array.from(atob(M.b64), c => c.charCodeAt(0)); M.b64 = null;
+    const M = MODELS[name], bytes = Uint8Array.from(atob(M.b64), c => c.charCodeAt(0)); M.b64 = null;
     const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const TY = { i2: Int16Array, i1: Int8Array, u1: Uint8Array, u4: Uint32Array }, view = n => { const [o, c, t] = M.views[n]; return new TY[t](buf, o, c); };
     const pos = n => { const a = view(n), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / M.q + M.pos0[i % 3]; return f; };
     const unit = n => { const a = view(n), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / 127; return f; };
+    const w = view('mw'), SG = M.seg || 6, nv = w.length / SG, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let a = 0; a < SG; a++) (a < 3 ? w0 : w1)[i * 4 + (a < 3 ? a : a - 3)] = w[i * SG + a];
+    const attr = (a, c, nz) => new T3.BufferAttribute(a, c, nz), keep = { mo: attr(unit('mo'), 3), w0: attr(w0, 4, true), w1: attr(w1, 4, true), ma: attr(view('ma'), 4, true), mb: attr(view('mb'), 4), ms: attr(view('ms'), 1) }, index = {}; // общее для обоих тел
+    return { M, view, pos, unit, w, SG, keep, idx: n => index[n] || (index[n] = attr(view(n), 1)) };
+  })().catch(e => { delete RAW[name]; throw e; }));
+  async function build(name, sex) {
+    const { M: M0, view, pos, unit, w, SG, keep, idx } = await unpack(name), fem = sex == 'f' ? Kin.Female(name, M0) : null, M = fem ? fem.M : M0, cfg = CFG[name], { INFO, GROUPS, EX } = DATA[name];
     const MU = M.muscles, NM = MU.length, IX = Object.fromEntries(MU.map((m, i) => [m.key, i])), rig = KIN[name].Rig(M), J = M.joints, N = M.strands.length, K = rig.K; rig.thick(view('ma'), view('mb'));
     const group = new T3.Group(), body = new T3.Group(); body.scale.setScalar(.01); body.position.set(0, -HP[1] / 100, -HP[2] / 100); group.add(body); group.visible = false; scene.add(group);
     const arr = v => new Float32Array(NM).fill(v), col = new Float32Array(NM * 3); MU.forEach((m, i) => new T3.Color(INFO[m.key] ? INFO[m.key].c : '#b9a99c').convertSRGBToLinear().toArray(col, i * 3));
@@ -102,10 +109,9 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const depthMat = h => patch(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }), 0, null, h);
   const idMat = h => patch(new T3.MeshBasicMaterial({ side: T3.DoubleSide }), 0, f => 'varying float vM;\n' + f.replace('#include <output_fragment>', 'gl_FragColor=vec4((vM+1.)/255.,0.,0.,1.);'), h);
 
-    const mg = new T3.BufferGeometry(), at = (n, a, c, nz) => mg.setAttribute(n, new T3.BufferAttribute(a, c, nz)), w = view('mw'), SG = M.seg || 6, nv = w.length / SG, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4);
-    for (let i = 0; i < nv; i++) for (let a = 0; a < SG; a++) (a < 3 ? w0 : w1)[i * 4 + (a < 3 ? a : a - 3)] = w[i * SG + a];
-    const mpos = pos('mp'); at('position', mpos, 3); at('normal', unit('mn'), 3); at('mo', unit('mo'), 3); at('w0', w0, 4, true); at('w1', w1, 4, true); at('ma', view('ma'), 4, true); at('mb', view('mb'), 4); at('ms', view('ms'), 1); mg.setIndex(new T3.BufferAttribute(view('mi'), 1));
-    const bgs = {}, bg = n => { if (bgs[n]) return bgs[n]; const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(pos('b' + n + 'p'), 3)); g.setAttribute('normal', new T3.BufferAttribute(unit('b' + n + 'n'), 3)); g.setIndex(new T3.BufferAttribute(view('b' + n + 'i'), 1)); return bgs[n] = g; };
+    const mg = new T3.BufferGeometry(), skin = (g, [p, n]) => { g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(n, 3)); return g; };
+    skin(mg, fem ? fem.flesh(pos('mp'), unit('mn'), w, SG) : [pos('mp'), unit('mn')]); const mpos = mg.attributes.position.array; for (const k in keep) mg.setAttribute(k, keep[k]); mg.setIndex(idx('mi'));
+    const bgs = {}, bg = n => { if (bgs[n]) return bgs[n]; const P = pos('b' + n + 'p'), Q = unit('b' + n + 'n'), g = skin(new T3.BufferGeometry(), fem ? fem.bone(n, P, Q) : [P, Q]); g.setIndex(idx('b' + n + 'i')); return bgs[n] = g; };
     mesh(bg(cfg.bones.mid), boneMat, body); const ghosts = [];
     const halves = [1, -1].map((sx, hi) => {
       const g = new T3.Group(); g.scale.x = sx; body.add(g); const h = { g, b: [] }; cfg.bones.fixed.forEach(n => mesh(bg(n), n.endsWith('k') ? cartMat : boneMat, g));
@@ -114,8 +120,8 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     });
     // точки подписей на поверхности мышц
     const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * SG, v * SG + SG)].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
-    const z = () => new Float64Array(NM), A = { name, cfg, M, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
-    A.mg = mg; Object.assign(A, cfg.make(A, kit)); A.fit = Fit(A, S, kit, keyShape); A.mk = A.path; A.path = null; return parts[name] = A;
+    const z = () => new Float64Array(NM), A = { name, sex, cfg, M, put: fem ? fem.put : (i, p) => p, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
+    A.mg = mg; Object.assign(A, cfg.make(A, kit)); A.fit = Fit(A, S, kit, keyShape); A.mk = A.path; A.path = null; return bodies[sex].parts[name] = A;
   }
   let A = await mount(S.part), X, cur;
 
@@ -143,9 +149,8 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     if (arrow.visible) { const L = A.cfg.arm / 100, d = qrot(rq, fx.dirT), p = app(rootX(st.root), fx.pt).map(v => v / 100), a = fx.sign > 0 ? add(p, mul(d, .55)) : add(p, mul(d, -L - .05)); arrow.position.set(...a); arrow.quaternion.setFromUnitVectors(Y, V(d)); shaft.scale.y = L - .5; shaft.position.y = (L - .5) / 2; head.position.y = L - .25; A.tip = (fx.sign > 0 ? add(p, mul(d, .95 + L)) : add(p, mul(d, -L - .75))).map(v => v * 100); A.fx = fx; }
   }
   // полупрозрачные ноги в режиме «Верх тела»
-  const ghostLegs = [];
   function legs(st) {
-    if (!A.legs || !parts.lower) return; const low = parts.lower;
+    if (!A.legs || !parts.lower) return; const low = parts.lower, ghostLegs = A.ghostLegs || (A.ghostLegs = []);
     if (!ghostLegs.length) A.halves.forEach(h => ghostLegs.push([1, 2, 3, 4, 5].map(i => { const g = ghost(low.bg(low.cfg.bones.move[i]), h.g); g.matrixAutoUpdate = false; return g; })));
     const P = A.legs(st, low); if (P === ghostLegs.P) return; ghostLegs.P = P; const x = low.rig.solve(P); ghostLegs.forEach(b => b.forEach((m, i) => { m.matrix.compose(V(x[i + 1].t), Qt(x[i + 1].q), ONE); m.matrixWorldNeedsUpdate = true; }));
   }
@@ -172,12 +177,12 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const lv = (a, p) => p < .5 ? lerp(a[0], a[1], p * 2) : lerp(a[1], a[2], p * 2 - 1);
   const actAt = (e, i, p) => { const k = A.MU[i].key, a = A.INFO[k] && e.a[k]; return a ? lv(a, p) : A.INFO[k] ? .03 : 0; };
   const actAt2 = (e, i, p) => { if (e.k2) return A.INFO[A.MU[i].key] ? .03 : 0; if (!e.foot2 && !e.fk2 && !e.rest2) return actAt(e, i, p); if (typeof e.o == 'number') return actAt(e, i, p) * e.o; const k = A.MU[i].key, a = e.o && e.o[k]; return k == 'erec' ? actAt(e, i, p) : a ? lv(a, p) : A.INFO[k] ? .05 : 0; };
-  const mark = () => { try { history.replaceState(null, '', '#' + S.part + (S.mode == 'ex' ? '-' + S.ex[S.part] : '')); } catch { } };
+  const mark = () => { try { history.replaceState(null, '', '#' + (S.body == 'f' ? 'w-' : '') + S.part + (S.mode == 'ex' ? '-' + S.ex[S.part] : '')); } catch { } };
   function setEx(id) {
     const E = A.E = A.EX.find(e => e.id == id) || A.EX[0]; S.ex[S.part] = E.id; if (A.pathOf != E.id) { A.path = A.mk(E); A.pathOf = E.id; }
-    prof = []; for (let i = 0; i <= 12; i++) prof.push(A.rig.byMuscle(A.rig.lengths(A.rig.solve(A.path[i * 2].P[0]))));
-    mark(); S.hide = E.hide || []; paint(); setView(E.view); if (near) look(near); buildList(); drawEx(); dirty = true;
+    profile(); mark(); S.hide = E.hide || []; paint(); setView(E.view); if (near) look(near); buildList(); drawEx(); dirty = true;
   }
+  const profile = () => { prof = []; for (let i = 0; i <= 12; i++) prof.push(A.rig.byMuscle(A.rig.lengths(A.rig.solve(A.path[i * 2].P[0])))); };
   const slope = (i, p) => { const k = clamp(Math.floor(p * 12), 0, 11); return prof[0][i] ? (prof[k + 1][i] - prof[k][i]) * 12 / prof[0][i] : 0; };
 
   // ---------- камера
@@ -228,7 +233,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     if (view) { const [, az, up] = VW[view], a = az * Kin.D, e = A.camUp(view, stNow().root.lean, up) * Kin.D; dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)); press('views', view); }
     const t = spot.w.clone(), p = t.clone().addScaledVector(dir, dist); if (calm) { fly = null; cam.position.copy(p); ctl.target.copy(t); } else fly = { p, t, s: performance.now(), p0: cam.position.clone(), t0: ctl.target.clone() }; dirty = true;
   }
-  function look(k) { const [, i, p, view] = A.cfg.near[k]; near = k; press('near', k); focus({ h: 0, i, p: typeof p == 'string' ? A.J[p] : p }, 8.5 / Math.min(1, cam.aspect), view); }
+  function look(k) { const [, i, p, view] = A.cfg.near[k]; near = k; press('near', k); focus({ h: 0, i, p: typeof p == 'string' ? A.J[p] : A.put(i, p) }, 8.5 / Math.min(1, cam.aspect), view); }
   function nudge(k, q) { // q — доля шага
     own(); if (k == 'in' || k == 'out') { const v = cam.position.clone().sub(ctl.target), l = v.length(), n = clamp(l * Math.exp((k == 'in' ? -.35 : .35) * q), ctl.minDistance, ctl.maxDistance); cam.position.copy(ctl.target).addScaledVector(v, n / l); dirty = true; return; }
     const m = cam.matrixWorld.elements, x = k == 'left' ? -1 : k == 'right' ? 1 : 0, y = k == 'up' ? 1 : k == 'down' ? -1 : 0, l = cam.position.distanceTo(ctl.target) * HI * .16 * q; shift(new T3.Vector3(m[0] * x + m[4] * y, m[1] * x + m[5] * y, m[2] * x + m[6] * y).multiplyScalar(l));
@@ -248,6 +253,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const press = (id, v) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m == v); };
   const seg = (id, o, f) => { $(id).innerHTML = Object.entries(o).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.m); }; };
   seg('part', { upper: CFG.upper.title, lower: CFG.lower.title }, k => setPart(k));
+  seg('body', { m: 'Мужское тело', f: 'Женское тело' }, k => setBody(k));
   seg('views', Object.fromEntries(Object.entries(VW).filter(([, v]) => v[0]).map(([k, v]) => [k, v[0]])), k => { near = null; press('near', ''); setView(k); });
   const fullB = () => { $('full').setAttribute('aria-pressed', S.full); $('full').textContent = S.full ? 'Крупнее' : 'Всё тело'; }; $('full').onclick = () => { S.full = !S.full; near = null; press('near', ''); fullB(); setView(vw || 'back34'); }; fullB();
   const buildNear = () => { near = null; seg('near', Object.fromEntries(Object.entries(A.cfg.near).map(([k, v]) => [k, v[0]])), k => { if (near == k) { near = null; press('near', ''); setView(vw || 'back34'); } else look(k); }); };
@@ -262,7 +268,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
       if (S.sel) { const s = m.key == S.sel; if (s) v = 1; else if (v) v = OUT.includes(m.key) && !OUT.includes(S.sel) ? .5 : v; }
       if (m.key == 'core' && A.cfg.core == 'ghost') v = v && !S.sel && S.layer != 'bone' ? .5 : 0; U.uVis.value[i] = v; U.uSel.value[i] = !S.sel ? 0 : m.key == S.sel ? 1 : -1;
     });
-    A.ghosts.forEach(g => g.visible = [...U.uVis.value].some(v => v == .5)); U.uMass.value = S.mass / 100 * .62 - .02; dirty = true; idAt = 0;
+    A.ghosts.forEach(g => g.visible = [...U.uVis.value].some(v => v == .5)); U.uMass.value = A.sex == 'f' ? S.mass / 100 * .46 - .08 : S.mass / 100 * .62 - .02; dirty = true; idAt = 0;
   }
   function card() {
     const c = $('card'), k = S.sel; c.hidden = !k; if (!k) return; const m = A.INFO[k];
@@ -328,6 +334,15 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     if (busy || name == S.part && A.name == name && A.group.visible) return; busy = true; press('part', name); if (!parts[name]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); }
     try { const B = await mount(name); for (const k in A.lab) if (A.lab[k].el) A.lab[k].el.remove(); A.lab = {}; A.group.visible = false; A = B; S.part = name; S.sel = null; S.layer = 'all'; enter(); } finally { busy = false; $('wait').hidden = true; press('part', S.part); }
   }
+  async function setBody(b) { // то же упражнение, та же фаза и тот же ракурс, меняется только тело
+    if (busy || b == S.body) return; busy = true; press('body', b); if (!bodies[b].parts[S.part]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); }
+    try {
+      const B = await mount(S.part, b); for (const k in A.lab) if (A.lab[k].el) A.lab[k].el.remove(); A.lab = {}; A.group.visible = false; ({ parts, loading } = bodies[b]); S.body = b; B.past = A.past; A = B; A.group.visible = true; X = null; prof = null;
+      A.E = A.EX.find(e => e.id == S.ex[S.part]); if (A.pathOf != A.E.id) { A.path = A.mk(A.E); A.pathOf = A.E.id; } profile(); A.fit.reset(); mark(); who(); tail = null; syncFree(); paint(); buildList(); other();
+    } finally { busy = false; $('wait').hidden = true; press('body', S.body); dirty = true; }
+  }
+  const other = () => setTimeout(() => mount(NAMES.find(n => n != S.part)).then(() => dirty = true).catch(e => console.error(e)), 900); // вторая половина строится в фоне
+  const who = () => { press('body', S.body); $('stage').setAttribute('aria-label', S.body == 'f' ? '3D-модель женского тела' : '3D-модель мужского тела'); };
   function enter(first) {
     A.group.visible = true; X = null; press('part', S.part); fillEx(); buildFree(); buildNear(); if (S.mode == 'free') A.E = null; card();
     const m = S.mode; S.mode = 'ex'; const id = S.ex[S.part]; setEx(id); if (!first || !S.play) rewind(); setMode(m); setView(S.mode == 'ex' ? A.E.view : 'back34', true); paint(); icon();
@@ -439,9 +454,9 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   size(); const mode0 = S.mode; enter(true); if (mode0 == 'ex') rewind();
   const ro = new ResizeObserver(() => { size(); if (vw && !mine) setView(vw, true); }); ro.observe(el);
   $('wait').hidden = true; requestAnimationFrame(step);
-  setTimeout(() => mount(NAMES.find(n => n != S.part)).then(() => dirty = true).catch(e => console.error(e)), 900); // вторая половина догружается в фоне
+  who(); other();
   window.claude?.hot?.snapshot(() => { const { F, ...o } = S; return o; });
-  window.__app = { S, parts, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, look, bodyAt, focus, get held() { return held; }, get spot() { return spot; }, get mine() { return mine; }, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
+  window.__app = { S, get parts() { return parts; }, bodies, setBody, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, look, bodyAt, focus, get held() { return held; }, get spot() { return spot; }, get mine() { return mine; }, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
 }
 const start = d => boot(d).catch(e => { console.error(e); const w = $('waitT'); $('wait').hidden = false; if (w) w.parentNode.textContent = 'Модель не запустилась. Нужен браузер с WebGL 2: обновите его или откройте страницу на другом устройстве.'; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);

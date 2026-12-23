@@ -36,6 +36,7 @@
       return b.v;
     }
     const KEYS = ['el', 'pl', 'rot', 'elb', 'pro', 'wf', 'wd', 'sh', 'ret'];
+    const narrow = A.M.base ? A.M.base.GH[0] - J.GH[0] : 0; // хват уже на столько же, на сколько уже плечи
     function path(e) {
       const out = [], kind = kindEx(e); let g = null, tz = null;
       // упор лёжа: кисти и носки не двигаются, корпус прямой — отсюда наклон тела и место кистей
@@ -45,7 +46,7 @@
         const i = e.handles ? A.NS - j : j, p = i / A.NS, P = { ...EXTRA, wf: 0, wd: 0 }, q3 = v => kit.quad(v[0], v[1], v[2], p); for (const k of KEYS) P[k] = q3(e.k.map(q => q[k] || 0)); P.el = Math.max(4, P.el); P.elb = Math.max(-8, P.elb); let L = e.leans ? q3(e.leans) : e.lean || 0;
         const hold = () => { if (e.ax) { const a = Array.isArray(e.ax[0]) ? [0, 1, 2].map(c => q3(e.ax.map(v => v[c]))) : e.ax, w0 = q3(e.k.map(q => q.wf || 0)); g = grip(P, L, a, w0, e.hard, g); [P.pro, P.wf, P.wd] = g; } }; hold();
         // Кисти не скользят по грифу, брусьям и упорам: рука чуть меняет угол, пока рукоять не встанет на место. В упоре лёжа держится и место на полу.
-        const res = Q => { const x = rig.app(rig.solve(Q)[6], J.GR)[0]; if (!e.handles) return [e.gx ? x + e.gx : 0]; const z = toe(Q, prone(Q))[1]; if (tz === null) tz = z; return [e.gx ? x + e.gx : 0, z - tz]; };
+        const res = Q => { const x = rig.app(rig.solve(Q)[6], J.GR)[0]; if (!e.handles) return [e.gx ? x + e.gx + narrow : 0]; const z = toe(Q, prone(Q))[1]; if (tz === null) tz = z; return [e.gx ? x + e.gx + narrow : 0, z - tz]; };
         if (e.gx || e.handles) for (let n = 0; n < 10; n++) {
           const r = res(P); if (Math.hypot(...r) < 1) break; const V3 = e.handles ? [['el', 1], ['pl', 1]] : [['el', 1], ['rot', .8], ['pl', .5]];
           const Jm = V3.map(([k, w]) => res({ ...P, [k]: P[k] + 1 }).map((v, c) => (v - r[c]) * w)), m = r.length, M2 = [0, 1].map(a => [0, 1].map(b => a < m && b < m ? Jm.reduce((q, v) => q + v[a] * v[b], 0) + (a == b ? .4 : 0) : a == b ? 1 : 0)), de = M2[0][0] * M2[1][1] - M2[0][1] * M2[1][0], r1 = r[1] || 0, y = [(M2[1][1] * r[0] - M2[0][1] * r1) / de, (M2[0][0] * r1 - M2[1][0] * r[0]) / de];
@@ -78,7 +79,7 @@
       const { padOf, tube, basis } = kit, legsOf = (y, z) => { tube('post', [0, y, z], [0, 12, z], 30); tube('foot1', [-200, 14, z - 150], [200, 14, z - 150], 14); tube('rail', [0, 14, z - 150], [0, 14, z + 40], 14); };
       const seat = (y, z, w, l) => { basis(padOf('seatU' + w, w, 80, l), [0, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); legsOf(y - 44, z); };
       if (st.kind == 'bench') { // спинка лежит на лопатках и мышцах спины, а не внутри них
-        const b = A.fit.pad('bench', padOf('benchU', 280, 80, 860), c => ({ o: c.W([0, 1240, -90]), n: c.dir([0, 0, 1]), u: c.dir([0, 1, 0]), hu: 430, hv: 140, segs: [0, 1, 2, 3], tilt: .12 }), { still: S.mode == 'ex' }), y = st.root.y - 132; seat(y, st.root.z + 40, 330, 300); const q = sub(b.p, mul(b.n, b.t + 4)); tube('strut', add(q, mul(b.u, 190)), [0, 14, add(q, mul(b.u, 190))[2]], 24); tube('strut2', [0, 14, add(q, mul(b.u, 190))[2]], [0, 14, st.root.z - 110], 14);
+        const b = A.fit.pad('bench', padOf('benchU', 280, 80, 860), c => ({ o: c.W([0, 1240, -90]), n: c.dir([0, 0, 1]), u: c.dir([0, 1, 0]), hu: 430, hv: 140, segs: [0, 1, 2, 3], tilt: .12 }), { still: S.mode == 'ex' }), sit = A.fit.pad('seatU', padOf('seatU330', 330, 80, 300), c => ({ o: [0, c.st.root.y - 92, c.st.root.z + 40], n: [0, 1, 0], u: [0, 0, 1], hu: 150, hv: 165, segs: [0] }), { still: S.mode == 'ex' }); legsOf(sit.p[1] - 44, sit.p[2]); const q = sub(b.p, mul(b.n, b.t + 4)); tube('strut', add(q, mul(b.u, 190)), [0, 14, add(q, mul(b.u, 190))[2]], 24); tube('strut2', [0, 14, add(q, mul(b.u, 190))[2]], [0, 14, st.root.z - 110], 14);
       }
       if (st.kind == 'seat') seat(st.root.y - 110, st.root.z + 90, 400, 380); if (st.kind == 'seat' && (free || e.eq == 'barUp')) { kit.place(roll, [0, st.root.y + 98, st.root.z + 285]); for (const x of [-242, 242]) tube('arm' + x, [x, st.root.y + 98, st.root.z + 285], [x, st.root.y - 110, st.root.z + 285], 11); tube('axle', [-242, st.root.y - 158, st.root.z + 285], [242, st.root.y - 158, st.root.z + 285], 11); }
       const still = { still: true }, G = W(gp), side = m => [G[0] * m, G[1], G[2]];

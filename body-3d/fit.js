@@ -18,7 +18,7 @@ root.Fit = function (A, S, kit, keyShape) {
       if (s < GH) for (const v of by[s]) {
         const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; for (let k = 0; k < 7; k++) { const w = k < 3 ? w0[v * 4 + k] : w1[v * 4 + k - 3]; if (w) for (let a = 0; a < 4; a++) { q[a] += w * x[k].q[a]; e[a] += w * x[k].d[a]; } } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; }
         const u = ma[v * 4 + 2] / 255, o = [0, 0, 0, 1]; if (t && A.MU[mb[v * 4 + 3]].strands[1]) { const y = u * (K - 1), k = Math.min(y | 0, K - 2), f = y - k, a = mb[v * 4], b = mb[v * 4 + 1], g = mb[v * 4 + 2] / 255; for (let i = 0; i < 4; i++) o[i] = (t[(a * K + k) * 4 + i] * (1 - f) + t[(a * K + k + 1) * 4 + i] * f) * (1 - g) + (t[(b * K + k) * 4 + i] * (1 - f) + t[(b * K + k + 1) * 4 + i] * f) * g; }
-        const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), d = (ma[v * 4] * m + ma[v * 4 + 1] * bul * (1 + m)) / 4, p = [P[v * 3] + mo[v * 3] / 127 * d, P[v * 3 + 1] + mo[v * 3 + 1] / 127 * d, P[v * 3 + 2] + mo[v * 3 + 2] / 127 * d], r = root.Kin.qrot(q, p);
+        const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), d = (ma[v * 4] * m + ma[v * 4 + 1] * bul * (1 + m)) / 4, p = [P[v * 3] + mo[v * 3] * d, P[v * 3 + 1] + mo[v * 3 + 1] * d, P[v * 3 + 2] + mo[v * 3 + 2] * d], r = root.Kin.qrot(q, p);
         put([r[0] + 2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]) + o[0], r[1] + 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]) + o[1], r[2] + 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0]) + o[2]]);
       }
       return got[key] = out; };

@@ -13,7 +13,7 @@
   loads: { auto: 'Туда, куда двигаю ногой', own: 'Своё: по стрелке', two: 'Стою на двух ногах', one: 'Стою на одной ноге', toes: 'Стою на носках', plate: 'Жму платформу двумя ногами', legx: 'Сижу в тренажёре, разгибаю колено', legc: 'Сижу в тренажёре, сгибаю колено', down: 'Утяжелитель на голени', front: 'Блок спереди, тяну ногу назад', back: 'Блок сзади, тяну ногу вперёд', inn: 'Блок с другой стороны, отвожу ногу', out: 'Блок со своей стороны, привожу ногу' },
   help: 'Тащите красные точки: в стойке за таз и колено вы приседаете, стопы стоят на полу. В остальных режимах за колено двигается вся нога, а голень сгибает её и тянет вслед. Чтобы свободно водить ногой, нажмите «Свободная нога». Жёлтая точка поворачивает усилие. Программа сама посчитает, какие мышцы правой ноги его создают.',
   make(A, kit) {
-    const { rig, J, halves } = A, { T3, V, Y, ONE, cyl, steel, chrome, world, HP, quad } = kit, { clamp, lerp, add, sub, mul, dot, cross, len, norm, qrot, qax, qinv, lerp3, D } = Kin, TOP = J.HJ[1], NS = A.NS;
+    const { rig, J, halves } = A, { T3, V, Y, ONE, cyl, steel, chrome, world, HP, quad } = kit, { clamp, lerp, add, sub, mul, dot, cross, len, norm, qrot, qax, qinv, lerp3, D } = Kin, TOP = J.HJ[1], NS = A.NS, BW = 62 * (A.M.bw || 1);
     const bg = A.bg, gT = bg('Gp'), gA = bg('Ga'), gF = bg('Gf'); kit.ghost(bg('Gc'), A.body);
     for (const h of halves) {
       const g = h.g; kit.ghost(gT, g); h.arm = kit.ghost(gA, g); h.fore = kit.ghost(gF, g); h.arm.matrixAutoUpdate = h.fore.matrixAutoUpdate = false;
@@ -101,7 +101,7 @@
       if (eq == 'cableY') { column(-780, 270, -80, 0); wire([-700, 130, 270]); tube('grip', [-430, 1080, 270], [-730, 1080, 270], 13); hand = un([-440, 1080, 270]); pole = [-.5, -1, -.4]; hand2 = un([-196, 965, 40]); pole2 = [-1, -.1, -.5]; }
       if (eq == 'cableB') { column(-60, -1100, 0, -80); wire([-60, 130, -1020]); hand = [gx - 70, 930, 110]; pole = [-1, 0, -.4]; }
       if (eq == 'cableR') { // канат между ног, блок сзади
-        column(0, -1100, 0, -80); const a = [0, 752, 108], h = halves[0], e = un([0, 130, -1020]), d = sub(e, a); hand = [-38, 758, 108]; pole = [-1, 0, 0]; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5))); h.cab.scale.y = len(d); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); const w = W(a); tube('rope', add(w, [-40, 0, 0]), add(w, [40, 0, 0]), 13); }
+        column(0, -1100, 0, -80); const a = [0, 760, 124], h = halves[0], e = un([0, 130, -1020]), d = sub(e, a); hand = [-30, 766, 124]; pole = [-1, 0, 0]; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5))); h.cab.scale.y = len(d); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); const w = W(a); tube('rope', add(w, [-26, 0, 0]), add(w, [26, 0, 0]), 11); }
       if (eq == 'hyper') { const p = fit.pad('front', padOf('front', 400, 90, 200), c => ({ o: flatX(on(c, 1, thigh(.5))), n: plan(to(c, 1, [0, 0, -1])), u: plan(to(c, 1, [0, 1, 0])), hu: 100, hv: 200, segs: [0, 1], tilt: .2 }), still), k = roller('rollB', SHIN(75, 1, 42), 42, still), f = fit.pad('feet', padOf('feet', 420, 26, 300, kit.frame), c => ({ o: flatX(on(c, 4, mul(add(J.HE, J.BA), .5))), n: plan(to(c, 4, [0, 1, 0])), u: plan(to(c, 4, [0, 0, 1])), hu: 150, hv: 210, segs: [4, 5] }), still); const a = sub(p.p, mul(p.n, p.t)); tube('strut', a, [0, 14, a[2] + 60], 24); tube('rail', [0, 14, a[2] + 160], [0, 14, f.p[2] - 60], 16); for (const x of [-246, 246]) tube('arm' + x, [x, k[1], k[2]], [x, f.p[1], f.p[2]], 11); hand = [gx + 110, 1300, 200]; pole = [-1, -.4, 0]; }
       if (eq == 'hang') { hand = un([gx - 60, sh[1] + la + lf - 12, sh[2]]); pole = [-1, 0, .2]; place3(roll, [0, sh[1] + la + lf, sh[2]]); roll.scale.set(.3, 2, .3); } else roll.scale.set(1, 1, 1);
       if (!eq && E && !free && E.pose) { hand = [gx - 70, 930, 110]; pole = [-1, 0, -.4]; }
@@ -110,13 +110,15 @@
       if (free && fx && !fx.stance && F.load != 'plate' && F.load != 'legx' && F.load != 'legc' && F.kg) { const h = halves[0]; if (fx.at == 'knee') cuffK(); else if (fx.at != 'ball') strap(52); if (F.load != 'down') { const a = fx.pt, d = mul(fx.dirT, -900), s = fx.at == 'ball' ? 0 : fx.at == 'knee' ? 80 / 900 : 50 / 900; h.cab.visible = true; h.cab.position.set(...add(a, mul(d, .5 + s / 2))); h.cab.scale.y = 900 * (1 - s); h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); } }
     }
     const mix = kit.mix;
+  // у короткой женской стопы подъём на носок ниже: таз опускается на ту же разницу, иначе колено не достаёт
+  function heel(a) { const B = rig.M.base; if (!B || !a) return 0; const h = j => (j.AN[1] - j.BA[1]) * (Math.cos(a * D) - 1) - (j.AN[2] - j.BA[2]) * Math.sin(a * D); return h(J) - h(B); }
   function path(e) { // стопы стоят на опоре: углы суставов ищет обратная кинематика
     const out = []; let g = e.guess || {}, g2 = e.guess2 || {};
     for (let i = 0; i <= NS; i++) {
       const p = i / NS, st = { P: [] };
       // slide: стопа на каретке, slideA — наклон платформы, up — насколько высоко на ней стоят стопы
       const foot = (F, r, gs) => { const f = { ...mix(F, p) }; if (e.slide) { const a = (-(e.slideA || f.pitch) - 90) * D, s = quad(...e.slide, p), u = e.up || 120; f.y = r.y + s * Math.sin(a) + u * Math.cos(a); f.z = r.z + s * Math.cos(a) - u * Math.sin(a); } return rig.ik(r, f, gs); };
-      if (e.ik) { const q = mix(e.ik, p); st.root = { lean: q.lean, y: TOP - q.d, z: q.z }; if (e.pivot) { const [b, y, z] = e.pivot, o = qrot(qax([1, 0, 0], q.lean * D), sub(b, HP)); st.root.y = y - o[1]; st.root.z = z - o[2]; } st.P[0] = g = foot(e.foot, st.root, g); }
+      if (e.ik) { const q = mix(e.ik, p); st.root = { lean: q.lean, y: TOP - q.d + (e.slide ? 0 : heel(mix(e.foot, p).pitch || 0)), z: q.z }; if (e.pivot) { const [b, y, z] = e.pivot, o = qrot(qax([1, 0, 0], q.lean * D), sub(b, HP)); st.root.y = y - o[1]; st.root.z = z - o[2]; } st.P[0] = g = foot(e.foot, st.root, g); }
       else {
         st.root = { lean: e.leans ? quad(...e.leans, p) : e.lean, y: e.y !== undefined ? e.y : TOP - e.d2, z: e.z || J.HJ[2] }; st.P[0] = { ...REST, ...mix(e.fk, p) };
         if (e.fix) { const [k, j, y, z] = e.fix, o = qrot(qax([1, 0, 0], st.root.lean * D), sub(rig.app(rig.solve(st.P[0])[k], J[j]), HP)); st.root.y = y - o[1]; st.root.z = z - o[2]; } // неподвижная точка: колено на подушке или носок на полу
@@ -146,8 +148,8 @@
     function effort(F, X, toT, world) { // куда давит нога; в опоре линия силы проходит через центр масс корпуса
       const k = mode(F), at = k == 'toes' ? 'ball' : k == 'auto' && pin[F.at] ? F.at : 'shin';
       if (STAND.has(k)) {
-        const c = [k == 'one' ? -15 : J.HJ[0], J.HJ[1] + (250 * 62 + 470 * F.kg) / (62 + F.kg), J.HJ[2] + 10], h = rig.app(X[4], J.HE), b = rig.app(X[4], J.BA), fw = toT([0, 0, 1]), t = k == 'toes' ? 1 : clamp(dot(sub(c, h), fw) / (dot(sub(b, h), fw) || 1), .25, .9), pt = lerp3(h, b, t);
-        return { dirT: norm(sub(pt, c)), pt, t, at: 'sole', mag: (k == 'one' ? 1 : .5) * (62 + F.kg), sign: -1, stance: true };
+        const c = [k == 'one' ? -15 : J.HJ[0], J.HJ[1] + (250 * BW + 470 * F.kg) / (BW + F.kg), J.HJ[2] + 10], h = rig.app(X[4], J.HE), b = rig.app(X[4], J.BA), fw = toT([0, 0, 1]), t = k == 'toes' ? 1 : clamp(dot(sub(c, h), fw) / (dot(sub(b, h), fw) || 1), .25, .9), pt = lerp3(h, b, t);
+        return { dirT: norm(sub(pt, c)), pt, t, at: 'sole', mag: (k == 'one' ? 1 : .5) * (BW + F.kg), sign: -1, stance: true };
       }
       if (k == 'plate') { const pt = rig.sole(X); return { dirT: norm(sub(pt, lerp3(rig.app(X[3], J.KN), J.HJ, .4))), pt, at: 'sole', mag: Math.max(1, F.kg) / 2, sign: -1 }; }
       if (k == 'legx' || k == 'legc') return { dirT: qrot(X[3].q, [0, 0, k == 'legx' ? 1 : -1]), pt: rig.app(X[3], J.AN), at: 'shin', mag: F.kg / 2, bench: true, sign: 1 };
