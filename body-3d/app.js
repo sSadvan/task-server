@@ -1,0 +1,396 @@
+{
+// Общее ядро страницы: сцена, материалы, проигрывание, панель. Верх и низ тела описаны в upper/part.js и lower/part.js.
+const $ = id => document.getElementById(id), { clamp, lerp, sst, qrot, qinv, qax, app, add, sub, mul, dot, len, norm } = Kin, T3 = THREE;
+const small = matchMedia('(max-width:820px)'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CFG = window.PARTS, NAMES = ['upper', 'lower'], NS = 24;
+const S = window.S = { part: 'upper', mode: 'ex', ex: { upper: 'lateral', lower: 'squat' }, play: !calm, spd: 1, p: 0, color: 'work', layer: 'all', mass: 45, full: false, sel: null, hide: [], free: { upper: { ...CFG.upper.free }, lower: { ...CFG.lower.free } }, get F() { return this.free[this.part]; } };
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
+
+async function boot(saved) {
+  if (saved && saved.free && saved.free.upper) for (const k of ['part', 'mode', 'ex', 'play', 'spd', 'p', 'color', 'layer', 'mass', 'full', 'free']) if (k in saved) S[k] = saved[k];
+  const hash = location.hash.slice(1).split('-'), hid = hash.slice(1).join('-'); if (NAMES.includes(hash[0])) { S.part = hash[0]; if (DATA[S.part].EX.some(e => e.id == hid)) { S.ex[S.part] = hid; S.mode = 'ex'; } }
+
+  // ---------- сцена (1 единица = 10 см, пол на нуле)
+  const el = $('stage'), R = new T3.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  R.outputEncoding = T3.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor(0, 0); el.prepend(R.domElement);
+  const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(30, 1, .5, 120), ctl = new T3.OrbitControls(cam, R.domElement);
+  ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 4; ctl.maxDistance = 58; ctl.enablePan = false;
+  scene.add(new T3.HemisphereLight(0xd8ecea, 0x142c2c, .42), cam);
+  const light = (c, i, x, y, z) => { const l = new T3.DirectionalLight(c, i); l.position.set(x, y, z); cam.add(l, l.target); l.target.position.set(0, 0, -20); return l; };
+  const keyL = light(0xfff1e0, .84, -9, 13, 1); light(0xa9d8e8, .2, 14, 0, -6); const rim = light(0xd8fff6, .3, 6, 10, -44); rim.target.position.set(0, 0, -18);
+  keyL.castShadow = true; keyL.shadow.mapSize.set(2048, 2048); Object.assign(keyL.shadow.camera, { left: -11, right: 11, top: 12, bottom: -11, near: 1, far: 70 }); keyL.shadow.bias = -.0006; keyL.shadow.normalBias = .035; keyL.shadow.radius = 5;
+
+  const HP = [0, 860.78, 48.42], V = a => new T3.Vector3(a[0], a[1], a[2]), Y = new T3.Vector3(0, 1, 0), ONE = new T3.Vector3(1, 1, 1), Qt = q => new T3.Quaternion(...q);
+  const idBone = new T3.MeshBasicMaterial({ color: 0 }), boneMat = new T3.MeshStandardMaterial({ color: 0xd9c9aa, roughness: .62 }), cartMat = new T3.MeshStandardMaterial({ color: 0x9fb3ab, roughness: .5 }), steel = new T3.MeshStandardMaterial({ color: 0x20292b, roughness: .35, metalness: .6 }), chrome = new T3.MeshStandardMaterial({ color: 0xc9d2d2, roughness: .25, metalness: .7 });
+  const pad = new T3.MeshStandardMaterial({ color: 0x0f3033, roughness: .85 }), disc = steel.clone(); disc.transparent = true;
+  // вторая половина тела — полупрозрачный скелет
+  const veil = new T3.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .8 }); veil.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.60,.76,.74);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),1.8);diffuseColor.a=.05+fr*.38;\n#include <output_fragment>'); };
+  const mesh = (g, m, p, id) => { const x = new T3.Mesh(g, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.userData.id = id || idBone; p.add(x); return x; };
+  const ghost = (g, p) => { const x = new T3.Mesh(g, veil); x.frustumCulled = false; x.renderOrder = 6; x.userData.skip = true; p.add(x); return x; };
+  const prop = (g, m) => { const x = new T3.Mesh(g, m); x.castShadow = x.receiveShadow = true; x.userData.id = idBone; return x; };
+  const cyl = (r, h, m, r2) => prop(new T3.CylinderGeometry(r2 || r, r, h, 32), m), box = (a, b, c, m) => prop(new T3.BoxGeometry(a / 100, b / 100, c / 100), m);
+  const world = new T3.Group(); scene.add(world);
+  const bar = new T3.Group(); { bar.add(cyl(.14, 21, chrome)); for (const s of [-1, 1]) for (const [r, w, x] of [[2.25, .42, 6.9], [2.25, .42, 7.4], [1.6, .3, 7.8]]) { const p = cyl(r, w, disc); p.position.y = s * x; bar.add(p); } bar.rotation.z = Math.PI / 2; world.add(bar); }
+  const props = { seat: box(440, 80, 420, pad), backR: box(460, 640, 70, pad), step_: box(620, 90, 260, steel), plate: box(700, 30, 420, steel), roll: cyl(.42, 4.6, pad), roll2: cyl(.42, 4.6, pad), padL: box(30, 90, 150, pad), padR: box(30, 90, 150, pad) }; props.roll.rotation.z = props.roll2.rotation.z = Math.PI / 2; Object.values(props).forEach(p => world.add(p));
+  const floor = new T3.Mesh(new T3.CircleGeometry(14, 64), new T3.ShadowMaterial({ opacity: .34 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.skip = true; scene.add(floor);
+  const ring = new T3.Mesh(new T3.RingGeometry(9.9, 10, 96), new T3.MeshBasicMaterial({ color: 0x8fc4bf, transparent: true, opacity: .28, side: T3.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = .01; ring.userData.skip = true; scene.add(ring);
+  // стрелка усилия всегда поверх модели
+  const arrow = new T3.Group(), am = new T3.MeshBasicMaterial({ color: 0xffc83d, depthTest: false, transparent: true, opacity: .95 }), shaft = new T3.Mesh(new T3.CylinderGeometry(.075, .075, 1, 14), am), head = new T3.Mesh(new T3.ConeGeometry(.24, .6, 22), am); arrow.add(shaft, head); [shaft, head].forEach(x => { x.renderOrder = 20; x.userData.skip = true; }); scene.add(arrow);
+
+  const rootX = r => { const q = qax([1, 0, 0], r.lean * Kin.D); return { q, t: sub([0, r.y, r.z], qrot(q, HP)) }; };
+  const quad = (a, b, c, p) => { const m = 2 * b - (a + c) / 2; return lerp(lerp(a, m, p), lerp(m, c, p), p); };
+  const mix = (k, p) => { if (!Array.isArray(k)) return k; const o = {}; for (const n of new Set(k.flatMap(Object.keys))) { const v = k.map(q => q[n] || 0); o[n] = quad(v[0], v[1], v[2], p); } return o; };
+  const place = (o, p, rx = 0, sc) => { o.visible = true; o.position.set(p[0] / 100, p[1] / 100, p[2] / 100); o.rotation.x = rx; if (sc) o.scale.set(...sc); };
+  const kit = { T3, V, Y, ONE, HP, cyl, box, steel, chrome, world, bar, disc, props, ghost, place, quad, mix, rootX, cam, ctl };
+
+  // ---------- одна половина тела: сетки, материалы, решатель
+  const parts = {}, loading = {};
+  const mount = name => loading[name] || (loading[name] = build(name).catch(e => { delete loading[name]; throw e; }));
+  async function build(name) {
+    if (!(window.MODELS || {})[name]) await script(name + '/model.js');
+    const M = MODELS[name], cfg = CFG[name], { INFO, GROUPS, EX } = DATA[name], bytes = Uint8Array.from(atob(M.b64), c => c.charCodeAt(0)); M.b64 = null;
+    const buf = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const TY = { i2: Int16Array, i1: Int8Array, u1: Uint8Array, u4: Uint32Array }, view = n => { const [o, c, t] = M.views[n]; return new TY[t](buf, o, c); };
+    const pos = n => { const a = view(n), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / M.q + M.pos0[i % 3]; return f; };
+    const unit = n => { const a = view(n), f = new Float32Array(a.length); for (let i = 0; i < a.length; i++) f[i] = a[i] / 127; return f; };
+    const MU = M.muscles, NM = MU.length, IX = Object.fromEntries(MU.map((m, i) => [m.key, i])), rig = KIN[name].Rig(M), J = M.joints, N = M.strands.length, K = rig.K; rig.thick(view('ma'), view('mb'));
+    const group = new T3.Group(), body = new T3.Group(); body.scale.setScalar(.01); body.position.set(0, -HP[1] / 100, -HP[2] / 100); group.add(body); group.visible = false; scene.add(group);
+    const arr = v => new Float32Array(NM).fill(v), col = new Float32Array(NM * 3); MU.forEach((m, i) => new T3.Color(INFO[m.key] ? INFO[m.key].c : '#b9a99c').convertSRGBToLinear().toArray(col, i * 3));
+    const mkTex = () => { const t = new T3.DataTexture(new Float32Array(K * N * 4), K, N, T3.RGBAFormat, T3.FloatType); t.magFilter = t.minFilter = T3.NearestFilter; return t; };
+    const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) } }), UH = [own(), own()];
+    const U = { uMass: { value: .3 }, uVis: { value: arr(1) }, uSel: { value: arr(0) }, uCol: { value: col }, uMode: { value: 0 }, uBias: { value: Float32Array.from(MU, m => (cfg.bias[m.key] || 0) / 100) }, uHas: { value: Float32Array.from(MU, m => m.strands[1] ? 1 : 0) } };
+  const VS = `attribute vec3 mo,w0,w1;attribute vec4 ma,mb;attribute float ms;
+uniform sampler2D uT;uniform vec4 uR[6],uD[6];uniform float uMass,uPass,uAct[${NM}],uVis[${NM}],uHas[${NM}],uBias[${NM}];
+varying float vS,vA,vTn;varying float vM;varying float vTt;
+vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+vec4 gQ,gE;int gI;
+void prep(){gI=int(mb.w+.5);gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5];float n=1./length(gQ);gQ*=n;gE*=n;}
+vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
+ if(uHas[gI]>.5){float x=t*${(K - 1).toFixed(1)};int k=min(int(x),${K - 2});float f=x-float(k);int a=int(mb.x+.5),b=int(mb.y+.5);
+  o=mix(mix(texelFetch(uT,ivec2(k,a),0),texelFetch(uT,ivec2(k+1,a),0),f),mix(texelFetch(uT,ivec2(k,b),0),texelFetch(uT,ivec2(k+1,b),0),f),mb.z/255.);}
+ float act=uAct[gI],belly=smoothstep(0.,.32,t)*smoothstep(1.,.62,t);
+ float bulge=clamp(1./sqrt(max(o.a,.4))-1.,-.22,.42)*.8+act*.13*belly;
+ p+=mo*(ma.x*63.75*uMass+ma.y*63.75*bulge*(1.+uMass));
+ vS=ms*.02;vA=act;vTn=ma.w;vM=float(gI);vTt=t;
+ return qr(gQ,p)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz))+o.xyz;}
+`;
+  const KILL = `{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+uBias[gI],1.);gl_Position.z=q.z/q.w*gl_Position.w;}if(abs(uVis[gI]-(uPass>.5?.5:1.))>.1)gl_Position=vec4(2.,2.,2.,1.);`;
+    const patch = (m, pass, frag, h) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UH[h], { uPass: { value: pass } }); s.vertexShader = VS + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', (m.isMeshDepthMaterial || m.isMeshBasicMaterial ? 'prep();' : '') + 'vec3 transformed=flesh(position);').replace('#include <project_vertex>', '#include <project_vertex>\n' + (m.isMeshDepthMaterial ? KILL.replace('uBias[gI]', cfg.core == 'solid' ? `(gI==${IX.core}?-.3:0.)` : '0.') : KILL)); if (frag) s.fragmentShader = frag(s.fragmentShader); }; m.customProgramCacheKey = () => name + m.type + pass; return m; };
+  const FIB = `varying float vS,vA,vTn,vM,vTt;uniform float uMode,uLen[${NM}],uSel[${NM}],uMass;uniform vec3 uCol[${NM}];
+float h1(float n){return fract(sin(n*127.1)*43758.5453);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
+float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.22)*.42*(1.-smoothstep(1.5,4.,w))+n1(s*.62+9.)*.34*(1.-smoothstep(.55,1.5,w))+n1(s*1.7+31.)*.24*(1.-smoothstep(.2,.55,w));}
+`;
+  const muscleMat = h => patch(new T3.MeshStandardMaterial({ roughness: .68, side: T3.DoubleSide }), 0, f => FIB + f.replace('#include <color_fragment>', `
+ int id=int(vM+.5);float fb=fib();vec3 clay=vec3(.50,.415,.355),c;float glow=0.;
+ if(uMode<.5){float a=smoothstep(.04,1.,vA);c=mix(clay,vec3(.86,.36,.26),smoothstep(0.,.32,a));c=mix(c,vec3(.80,.055,.025),smoothstep(.25,.8,a));glow=a*a*.34;}
+ else if(uMode<1.5){float l=uLen[id];if(l<0.)c=clay*.8;else c=l<.5?mix(vec3(.80,.06,.03),clay,smoothstep(.04,.5,l)):mix(clay,vec3(.03,.22,.80),smoothstep(.5,.96,l));}
+ else c=uCol[id];
+ float tn=smoothstep(.35,.85,vTn);c=mix(c,mix(vec3(.80,.74,.64),c,.22),tn*.85);
+ c*=mix(.58,1.2,fb)*mix(1.,.94,tn);c=mix(c,c*.32,step(.5,-uSel[id]));glow*=step(-.5,uSel[id]);
+ diffuseColor.rgb=c;`).replace('#include <normal_fragment_maps>', `
+ {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp);float h=fb*(1.-tn*.7)*(.016+.02*uMass);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(dt)*normal-g);}`)
+    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.13,.04)*glow+vec3(.10,.09,.07)*max(uSel[id],0.);'), h);
+  const ghostMat = h => patch(new T3.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .8 }), 1, f => FIB + f.replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.55,.72,.70);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2);diffuseColor.a=.05+fr*.42;\n#include <output_fragment>'), h);
+  const depthMat = h => patch(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }), 0, null, h);
+  const idMat = h => patch(new T3.MeshBasicMaterial({ side: T3.DoubleSide }), 0, f => 'varying float vM;\n' + f.replace('#include <output_fragment>', 'gl_FragColor=vec4((vM+1.)/255.,0.,0.,1.);'), h);
+
+    const mg = new T3.BufferGeometry(), at = (n, a, c, nz) => mg.setAttribute(n, new T3.BufferAttribute(a, c, nz)), w = view('mw'), nv = w.length / 6, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4);
+    for (let i = 0; i < nv; i++) for (let a = 0; a < 3; a++) { w0[i * 4 + a] = w[i * 6 + a]; w1[i * 4 + a] = w[i * 6 + 3 + a]; }
+    const mpos = pos('mp'); at('position', mpos, 3); at('normal', unit('mn'), 3); at('mo', unit('mo'), 3); at('w0', w0, 4, true); at('w1', w1, 4, true); at('ma', view('ma'), 4, true); at('mb', view('mb'), 4); at('ms', view('ms'), 1); mg.setIndex(new T3.BufferAttribute(view('mi'), 1));
+    const bgs = {}, bg = n => { if (bgs[n]) return bgs[n]; const g = new T3.BufferGeometry(); g.setAttribute('position', new T3.BufferAttribute(pos('b' + n + 'p'), 3)); g.setAttribute('normal', new T3.BufferAttribute(unit('b' + n + 'n'), 3)); g.setIndex(new T3.BufferAttribute(view('b' + n + 'i'), 1)); return bgs[n] = g; };
+    mesh(bg(cfg.bones.mid), boneMat, body); const ghosts = [];
+    const halves = [1, -1].map((sx, hi) => {
+      const g = new T3.Group(); g.scale.x = sx; body.add(g); const h = { g, b: [] }; cfg.bones.fixed.forEach(n => mesh(bg(n), n.endsWith('k') ? cartMat : boneMat, g));
+      cfg.bones.move.forEach((n, i) => { if (n) { h.b[i] = mesh(bg(n), boneMat, g); h.b[i].matrixAutoUpdate = false; } });
+      const m = mesh(mg, muscleMat(hi), g, idMat(hi)); m.customDepthMaterial = depthMat(hi); const gh = mesh(mg, ghostMat(hi), g); gh.castShadow = false; gh.renderOrder = 5; gh.visible = false; gh.userData.skip = true; ghosts.push(gh); return h;
+    });
+    // точки подписей на поверхности мышц
+    const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * 6, v * 6 + 6)].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
+    const z = () => new Float64Array(NM), A = { name, cfg, M, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
+    Object.assign(A, cfg.make(A, kit)); A.mk = A.path; A.path = null; return parts[name] = A;
+  }
+  let A = await mount(S.part), X, cur;
+
+  // ---------- поза -> сцена
+  const L0 = {}; // запас массивов длин
+  function shapeOf(A, x, tex) { const L = L0[A.name] || (L0[A.name] = new Float64Array(A.N)); A.rig.offsets(x, tex, L); const m = A.rig.byMuscle(L); return A.MU.map((_, i) => A.M.rom[i] ? clamp((m[i] - A.M.rom[i][0]) / (A.M.rom[i][1] - A.M.rom[i][0]), 0, 1) : -1); }
+  function keyShape(A, i, h) { const s = A.path[i]; s.tx = s.tx || []; if (!s.tx[h]) { const t = new Float32Array(A.K * A.N * 4); s.tx[h] = { t, l: shapeOf(A, A.rig.solve(s.P[h]), t) }; } return s.tx[h]; }
+  function applyPose(st, u) { // u — место на пути упражнения: форма мышц там посчитана заранее
+    cur = st; const rq = rootX(st.root).q;
+    for (let h = 0; h < 2; h++) {
+      const same = h && st.P[1] === st.P[0], un = A.UH[h], tex = un.uT.value.image.data;
+      if (same) { A.XX[1] = A.XX[0]; tex.set(A.UH[0].uT.value.image.data); un.uLen.value.set(A.UH[0].uLen.value); }
+      else {
+        A.XX[h] = A.rig.solve(st.P[h]); let l;
+        if (u === undefined) l = shapeOf(A, A.XX[h], tex); else { const i = Math.min(NS - 1, Math.floor(u * NS)), f = u * NS - i, a = keyShape(A, i, h), b = f > .001 ? keyShape(A, i + 1, h) : a; for (let k = 0; k < tex.length; k++) tex[k] = a.t[k] + (b.t[k] - a.t[k]) * f; l = a.l.map((v, k) => lerp(v, b.l[k], f)); }
+        un.uLen.value.set(l); if (!h) A.lenPct.set(l);
+      }
+      un.uT.value.needsUpdate = true; const x = A.XX[h];
+      for (let i = 0; i < 6; i++) { un.uR.value[i].fromArray(x[i].q); un.uD.value[i].fromArray(x[i].d); const m = A.halves[h].b[i]; if (m) { m.matrix.compose(V(x[i].t), Qt(x[i].q), ONE); m.matrixWorldNeedsUpdate = true; } }
+    }
+    X = A.XX[0]; A.group.rotation.x = st.root.lean * Kin.D; A.group.position.set(0, st.root.y / 100, st.root.z / 100);
+    const fx = S.mode == 'free' ? effort(st) : null; bar.visible = false; for (const k in props) { props[k].visible = false; }
+    A.gear(st, X, fx); legs(st);
+    arrow.visible = !!fx && S.F.kg + (fx.stance ? 1 : 0) > 0;
+    if (arrow.visible) { const L = A.cfg.arm / 100, d = qrot(rq, fx.dirT), p = app(rootX(st.root), fx.pt).map(v => v / 100), a = fx.sign > 0 ? add(p, mul(d, .55)) : add(p, mul(d, -L - .05)); arrow.position.set(...a); arrow.quaternion.setFromUnitVectors(Y, V(d)); shaft.scale.y = L - .5; shaft.position.y = (L - .5) / 2; head.position.y = L - .25; A.tip = (fx.sign > 0 ? add(p, mul(d, .95 + L)) : add(p, mul(d, -L - .75))).map(v => v * 100); A.fx = fx; }
+  }
+  // полупрозрачные ноги в режиме «Верх тела»
+  const ghostLegs = [];
+  function legs(st) {
+    if (!A.legs || !parts.lower) return; const low = parts.lower;
+    if (!ghostLegs.length) A.halves.forEach(h => ghostLegs.push([1, 2, 3, 4, 5].map(i => { const g = ghost(low.bg(low.cfg.bones.move[i]), h.g); g.matrixAutoUpdate = false; return g; })));
+    const P = A.legs(st, low); if (P === ghostLegs.P) return; ghostLegs.P = P; const x = low.rig.solve(P); ghostLegs.forEach(b => b.forEach((m, i) => { m.matrix.compose(V(x[i + 1].t), Qt(x[i + 1].q), ONE); m.matrixWorldNeedsUpdate = true; }));
+  }
+
+  // ---------- направление усилия
+  const toT = (v, lean) => qrot(qax([1, 0, 0], -lean * Kin.D), v), limbQ = (st, x) => Kin.qm(rootX(st.root).q, x[A.cfg.end].q);
+  function effort(st) { // dirT — куда давит рука или нога, в системе корпуса
+    const F = S.F, x = X, ln = st.root.lean, fx = A.effort(F, x, v => toT(v, ln)); let w = fx.world;
+    if (F.load == 'auto') fx.dirT = norm(F.dt); else if (F.load == 'own') { if (F.fol && F.dl) F.dir = norm(qrot(limbQ(st, x), F.dl)); w = F.dir; }
+    if (w) fx.dirT = toT(norm(w), ln); else if (!fx.dirT) fx.dirT = [0, 1, 0]; return fx;
+  }
+  function setOwn(dir) { const F = S.F, k = F.load; if (k != 'own') F.src = k; F.load = 'own'; F.dir = norm(dir); F.dl = qrot(qinv(limbQ(cur, X)), F.dir); }
+  let endWas = null;
+  function follow() { // усилие поворачивается туда, куда двигается рука или нога
+    const F = S.F, x = A.rig.solve(A.freeState(F).P[0]), p = A.endPt(x), q = A.endPt2 && A.endPt2(x);
+    if (endWas && F.load == 'auto') { let d = sub(p, endWas[0]), l = len(d); if (l < 1 && q) { d = sub(q, endWas[1]); l = len(d); if (l > 1) F.at = 'ball'; } else if (l > 1) F.at = 'shin'; if (l > 1) { d = mul(d, 1 / l); const k = Math.min(1, l / 40), m = add(mul(F.dt, 1 - k), mul(d, k)); F.dt = len(m) > .15 ? norm(m) : d; } }
+    endWas = [p, q];
+  }
+
+  // ---------- упражнения
+  let prof;
+  const poseAt = p => { const u = clamp(p, 0, 1) * NS, i = Math.min(NS - 1, Math.floor(u)), f = u - i, a = A.path[i], b = A.path[i + 1], L = (x, y) => { const o = {}; for (const k in x) o[k] = lerp(x[k], y[k], f); return o; }, P0 = L(a.P[0], b.P[0]); return { root: L(a.root, b.root), kind: a.kind, P: [P0, a.P[1] === a.P[0] ? P0 : L(a.P[1], b.P[1])] }; };
+  const lv = (a, p) => p < .5 ? lerp(a[0], a[1], p * 2) : lerp(a[1], a[2], p * 2 - 1);
+  const actAt = (e, i, p) => { const k = A.MU[i].key, a = A.INFO[k] && e.a[k]; return a ? lv(a, p) : A.INFO[k] ? .03 : 0; };
+  const actAt2 = (e, i, p) => { if (!e.foot2) return actAt(e, i, p); if (typeof e.o == 'number') return actAt(e, i, p) * e.o; const k = A.MU[i].key, a = e.o && e.o[k]; return k == 'erec' ? actAt(e, i, p) : a ? lv(a, p) : A.INFO[k] ? .05 : 0; };
+  const mark = () => { try { history.replaceState(null, '', '#' + S.part + (S.mode == 'ex' ? '-' + S.ex[S.part] : '')); } catch { } };
+  function setEx(id) {
+    const E = A.E = A.EX.find(e => e.id == id) || A.EX[0]; S.ex[S.part] = E.id; if (A.pathOf != E.id) { A.path = A.mk(E); A.pathOf = E.id; }
+    prof = []; for (let i = 0; i <= 12; i++) prof.push(A.rig.byMuscle(A.rig.lengths(A.rig.solve(A.path[i * 2].P[0]))));
+    mark(); S.hide = E.hide || []; paint(); setView(E.view); buildList(); drawEx(); dirty = true;
+  }
+  const slope = (i, p) => { const k = clamp(Math.floor(p * 12), 0, 11); return prof[0][i] ? (prof[k + 1][i] - prof[k][i]) * 12 / prof[0][i] : 0; };
+
+  // ---------- камера
+  const VW = { front: ['Спереди', 0, 4], front34: ['¾ спереди', -40, 8], side: ['Сбоку', -90, 4], back34: ['¾ сзади', -140, 10], back: ['Сзади', 180, 6], top: ['', -24, 44] };
+  let fly = null, vw, fd = 24; const HI = Math.tan(15 * Kin.D) * 2;
+  const stNow = () => S.mode == 'ex' && A.path ? poseAt(S.p) : A.freeState(S.F);
+  function aim(az = 0) { // вписывает нужную часть тела между верхом сцены и нижней панелью
+    const H = R.domElement.clientHeight || 700, top = small.matches ? 96 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 10 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
+    if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? .5 : .3), c[2]); }
+    let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[5], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
+      if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|hands|hip)$/.test(eq) ? 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
+      const zc = (z0 + z1) / 2, hw = Math.max(...pts.map(p => Math.abs(p[0] * Math.cos(az) - (p[2] - zc) * Math.sin(az)))); b = [Math.min(0, g(1, 1)), g(1, -1) + 60, hw + 150, zc]; } else b = A.box();
+    fd = clamp(Math.max((b[1] - b[0]) / 100 / HI / use, b[2] / 50 / HI / cam.aspect) + (b[2] > 400 ? 2 : 1), 12, 58); return new T3.Vector3(0, (b[0] + b[1]) / 200 - sh(fd), b[3] / 100);
+  }
+  function setView(k, now) {
+    vw = k; const [, az, up] = VW[k], a = az * Kin.D, ln = stNow().root.lean, e = A.camUp(k, ln, up) * Kin.D, t = aim(a);
+    const p = new T3.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(fd).add(t);
+    if (now || calm) { fly = null; cam.position.copy(p); ctl.target.copy(t); ctl.update(); } else fly = { p, t, s: performance.now(), p0: cam.position.clone(), t0: ctl.target.clone() };
+    press('views', k); dirty = true;
+  }
+  const eyeC = new T3.PerspectiveCamera();
+  function keepIn() { // после движения отодвигает камеру, чтобы рука или нога со стрелкой не ушли за край сцены; ракурс не меняется
+    if (S.mode != 'free' || !X || fly) return; const W = el.clientWidth, H = el.clientHeight, rx = rootX(cur.root), pts = [app(rx, A.pts.kE(X)), app(rx, A.pts.kW(X))]; if (arrow.visible) pts.push(A.tip);
+    const L = 34, Rr = W - 34, Tp = small.matches ? 112 : 132, B = H - $('dock').offsetHeight - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
+    eyeC.copy(cam); let t = body.clone();
+    for (let i = 0; i < 24; i++) {
+      const k = 1 + i * .05, D = dir.length() * k, u = D * HI / H; t.copy(body);
+      for (let j = 0; j < 3; j++) {
+        eyeC.position.copy(t).addScaledVector(dir, k); eyeC.updateMatrixWorld(); const S2 = pts.map(p => { q.set(p[0] / 100, p[1] / 100, p[2] / 100).project(eyeC); return [(q.x + 1) / 2 * W, (1 - q.y) / 2 * H]; }), x = S2.map(p => p[0]), y = S2.map(p => p[1]);
+        const ox = Math.max(0, Math.max(...x) - Rr) - Math.max(0, L - Math.min(...x)), oy = Math.max(0, Math.max(...y) - B) - Math.max(0, Tp - Math.min(...y));
+        if (Math.abs(ox) + Math.abs(oy) < 1) { if (i || j) fly = { p: eyeC.position.clone(), t: t.clone(), s: performance.now(), p0: cam.position.clone(), t0: ctl.target.clone() }; dirty = true; return; }
+        t.addScaledVector(rt, ox * u).addScaledVector(up, -oy * u); if (t.distanceTo(body) > D * HI * .22) break;
+      }
+    }
+  }
+  ctl.addEventListener('start', () => { fly = null; press('views', ''); }); ctl.addEventListener('change', () => dirty = true);
+
+  // ---------- панель
+  const press = (id, v) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.m == v); };
+  const seg = (id, o, f) => { $(id).innerHTML = Object.entries(o).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join(''); $(id).onclick = e => { const b = e.target.closest('button'); if (b) f(b.dataset.m); }; };
+  seg('part', { upper: CFG.upper.title, lower: CFG.lower.title }, k => setPart(k));
+  seg('views', Object.fromEntries(Object.entries(VW).filter(([, v]) => v[0]).map(([k, v]) => [k, v[0]])), k => setView(k));
+  const fullB = () => { $('full').setAttribute('aria-pressed', S.full); $('full').textContent = S.full ? 'Крупнее' : 'Всё тело'; }; $('full').onclick = () => { S.full = !S.full; fullB(); setView(vw || 'back34'); }; fullB();
+  seg('color', { work: 'Работа', length: 'Длина', anat: 'Анатомия' }, k => { S.color = k; paint(); });
+  seg('layer', { all: 'Все слои', deep: 'Глубокие', bone: 'Скелет' }, k => { S.layer = k; S.hide = []; S.sel = null; card(); paint(); });
+  const KEY = { work: ['отдыхает', 'работает', 'linear-gradient(90deg,#cbbfb3,#e8907d,#e8391f)'], length: ['укорочена', 'растянута', 'linear-gradient(90deg,#e8391f,#cbbfb3,#3b78e8)'], anat: ['', '', 'none'] };
+  function paint() {
+    const U = A.U, OUT = A.cfg.outer; press('color', S.color); press('layer', S.sel ? '' : S.layer); U.uMode.value = { work: 0, length: 1, anat: 2 }[S.color];
+    $('k0').textContent = KEY[S.color][0]; $('k1').textContent = KEY[S.color][1]; $('key').querySelector('b').style.background = KEY[S.color][2]; $('key').hidden = S.color == 'anat';
+    A.MU.forEach((m, i) => {
+      let v = 1; if (S.layer == 'deep' && OUT.includes(m.key)) v = 0; if (S.layer == 'bone') v = 0; if (S.hide.includes(m.key)) v = 0;
+      if (S.sel) { const s = m.key == S.sel; if (s) v = 1; else if (v) v = OUT.includes(m.key) && !OUT.includes(S.sel) ? .5 : v; }
+      if (m.key == 'core' && A.cfg.core == 'ghost') v = v && !S.sel && S.layer != 'bone' ? .5 : 0; U.uVis.value[i] = v; U.uSel.value[i] = !S.sel ? 0 : m.key == S.sel ? 1 : -1;
+    });
+    A.ghosts.forEach(g => g.visible = [...U.uVis.value].some(v => v == .5)); U.uMass.value = S.mass / 100 * .62 - .02; dirty = true; idAt = 0;
+  }
+  function card() {
+    const c = $('card'), k = S.sel; c.hidden = !k; if (!k) return; const m = A.INFO[k];
+    c.innerHTML = `<h2>${m.n}</h2><p>${m.f}</p><dl><dt>Начало</dt><dd>${m.o}</dd><dt>Крепится к</dt><dd>${m.i}</dd><dt>Длина</dt><dd>${m.s}</dd><dt>Чем качать</dt><dd>${m.b}</dd></dl><div class="act"><button data-a="x">Закрыть</button><button data-a="h">Скрыть эту мышцу</button></div>`;
+  }
+  $('card').onclick = e => { const a = e.target.dataset.a; if (!a) return; if (a == 'h') S.hide = [...S.hide, S.sel]; S.sel = null; card(); paint(); buildList(); };
+  function pick(k) { S.sel = S.sel == k ? null : k; S.hide = S.hide.filter(x => x != k); card(); paint(); buildList(); }
+  const rewind = () => { S.p = A.E.low ? 1 : 0; clock = A.E.low ? .5 : 0; $('scrub').value = S.p * 1000; };
+  const go = id => { setEx(id); rewind(); if (!calm) S.play = true; icon(); };
+  const opt = e => `<option value="${e.id}">${e.n}</option>`;
+  function fillEx() { $('exS').innerHTML = `<optgroup label="Упражнения">${A.EX.filter(e => !e.pose).map(opt).join('')}</optgroup><optgroup label="Позы на сцене">${A.EX.filter(e => e.pose).map(opt).join('')}</optgroup>`; }
+  $('exS').onchange = e => go(e.target.value);
+  const hop = d => go(A.EX[(A.EX.indexOf(A.E) + d + A.EX.length) % A.EX.length].id); $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
+  function drawEx() { $('exS').value = A.E.id; $('tip').textContent = A.E.t; }
+  let rows = [], rowAt = 0;
+  function buildList() {
+    const { MU, INFO, GROUPS, E } = A; let a = MU.map((m, i) => i).filter(i => INFO[MU[i].key]);
+    if (S.mode == 'ex') { const pk = i => Math.max(0, ...(E.a[MU[i].key] || [0])); a = a.filter(i => pk(i) >= .2 || MU[i].key == S.sel).sort((x, y) => pk(y) - pk(x)); }
+    else a.sort((x, y) => GROUPS.indexOf(INFO[MU[x].key].g) - GROUPS.indexOf(INFO[MU[y].key].g));
+    $('lt').textContent = S.mode == 'ex' ? (E.pose ? 'Что напряжено' : 'Кто работает') : 'Кто создаёт это усилие';
+    $('list').innerHTML = a.map(i => `<li><button data-i="${i}" aria-pressed="${MU[i].key == S.sel}"><strong>${INFO[MU[i].key].n}</strong><em></em><span><b></b></span><small></small></button></li>`).join('');
+    rows = [...$('list').querySelectorAll('button')].map(b => ({ i: +b.dataset.i, em: b.querySelector('em'), bar: b.querySelector('b'), sm: b.querySelector('small') })); rowAt = 0;
+  }
+  $('list').onclick = e => { const b = e.target.closest('button'); if (b) pick(A.MU[+b.dataset.i].key); };
+  function state(i) {
+    const l = A.lenPct[i], a = A.act[i], ln = l < 0 ? '' : ' · длина ' + Math.round(l * 100) + '%';
+    if (S.mode == 'free' || A.E.pose) return (a < .1 ? 'почти не занята' : 'держит') + ln;
+    if (a < .12) return 'почти не занята' + ln; if (l < 0) return 'держит'; const s = slope(i, S.p) * way;
+    return (hold || !S.play && (S.p < .015 || S.p > .985) || Math.abs(s) < .035 ? 'держит' : s < 0 ? 'сокращается' : 'растягивается под нагрузкой') + ln;
+  }
+  function drawRows(t) { if (t - rowAt < 120) return; rowAt = t; for (const r of rows) { const v = Math.round(A.act[r.i] * 100); r.em.textContent = v + '%'; r.bar.style.width = v + '%'; r.sm.textContent = state(r.i); } }
+
+  // ---------- свободный режим
+  let calc = true, SL;
+  const save = () => { A.past.push(JSON.stringify(S.F)); if (A.past.length > 40) A.past.shift(); };
+  const sld = ([k, n, a, b, u, l, r]) => `<label for="f_${k}">${n}<output id="o_${k}"></output><input type="range" id="f_${k}" min="${a}" max="${b}" step="${u == '%' ? .02 : 1}"><small><span>${l}</span><span>${r}</span></small></label>`;
+  function buildFree() {
+    SL = A.cfg.sliders;
+    $('free').innerHTML = `<p style="margin:16px 0 0;font-size:15px">${A.cfg.help}</p><label for="f_load">Куда направлено усилие<select id="f_load">${Object.entries(A.cfg.loads).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><div class="two">` + sld(['fe', 'Усилие по высоте', -90, 90, '°', 'вниз', 'вверх']) + sld(['fa', 'Усилие по кругу', -180, 180, '°', '', '']) + sld(SL.at(-1)) + `</div><label class="chk"><input type="checkbox" id="fol"> Стрелка поворачивается вместе с ${A.cfg.limb}</label><h3>Поза</h3><div class="two">` + SL.slice(0, -1).map(sld).join('') + `</div><div class="act"><button id="reset">Сбросить позу</button><button id="undo">Отменить</button></div>`;
+    for (const [k] of SL) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { S.F[k] = +i.value; if (A.flat && ['hf', 'kf', 'lean'].includes(k)) A.flat(S.F); syncFree(k != 'kg'); }; }
+    for (const k of ['fe', 'fa']) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { const e = +$('f_fe').value * Kin.D, a = +$('f_fa').value * Kin.D; setOwn([-Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]); syncFree(); i.focus(); }; }
+    $('f_load').onchange = e => { save(); const F = S.F, k = e.target.value; if (k == 'own') setOwn(qrot(rootX(cur.root).q, A.fx ? A.fx.dirT : [0, 1, 0])); else { F.load = k; const p = A.preset && A.preset(k); if (p) Object.assign(F, p); if (A.flat && !p) A.flat(F); } syncFree(); endWas = null; if (A.preset) setView(vw || 'side'); };
+    $('fol').onchange = e => { save(); S.F.fol = e.target.checked; if (S.F.load == 'own') setOwn(S.F.dir); syncFree(); };
+    $('reset').onclick = () => { save(); Object.assign(S.F, A.cfg.rest, { load: A.cfg.free.load, dt: A.cfg.free.dt.slice() }); if (A.flat) A.flat(S.F); endWas = null; syncFree(); };
+    $('undo').onclick = () => { if (A.past.length) { S.free[S.part] = JSON.parse(A.past.pop()); endWas = null; syncFree(); } };
+    $('kE').firstChild.dataset.n = A.cfg.knobs.kE; $('kW').firstChild.dataset.n = A.cfg.knobs.kW; for (const k of ['kE', 'kW']) $(k).firstChild.setAttribute('aria-label', 'Тащите: ' + A.cfg.knobs[k]);
+  }
+  const AZ = a => { const n = ['вперёд', 'наружу', 'назад', 'внутрь']; return n[((Math.round(a / 90) % 4) + 4) % 4]; };
+  function syncFree(moved) {
+    if (S.mode == 'free') { if (moved) follow(); else endWas = null; if (!endWas) { const x = A.rig.solve(A.freeState(S.F).P[0]); endWas = [A.endPt(x), A.endPt2 && A.endPt2(x)]; } }
+    for (const [k, , , , u] of SL) { $('f_' + k).value = S.F[k]; $('o_' + k).textContent = u == '%' ? Math.round(S.F[k] * 100) + '%' : Math.round(S.F[k]) + u; } $('f_load').value = S.F.load; $('fol').checked = S.F.fol; calc = dirty = true;
+  }
+  function syncDir() { const d = qrot(rootX(cur.root).q, A.fx.dirT), e = Math.asin(clamp(d[1], -1, 1)) / Kin.D, flatD = Math.hypot(d[0], d[2]), a = flatD < .05 ? +$('f_fa').value : Math.atan2(-d[0], d[2]) / Kin.D; if (document.activeElement != $('f_fe')) $('f_fe').value = e; if (document.activeElement != $('f_fa')) $('f_fa').value = a; $('o_fe').textContent = Math.round(e) + '°'; $('o_fa').textContent = flatD < .05 ? '—' : AZ(a); }
+  function setMode(m) {
+    if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = 'shin'; F.load = A.enter(A.E); if (A.flat) A.flat(F); }
+    const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
+    endWas = null; syncFree(); buildList(); if (was != m && vw) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
+  }
+  $('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
+  let busy = false;
+  async function setPart(name) {
+    if (busy || name == S.part && A.name == name && A.group.visible) return; busy = true; press('part', name); if (!parts[name]) { $('wait').hidden = false; await new Promise(r => setTimeout(r, 30)); }
+    try { const B = await mount(name); for (const k in A.lab) if (A.lab[k].el) A.lab[k].el.remove(); A.lab = {}; A.group.visible = false; A = B; S.part = name; S.sel = null; S.layer = 'all'; enter(); } finally { busy = false; $('wait').hidden = true; press('part', S.part); }
+  }
+  function enter(first) {
+    A.group.visible = true; X = null; press('part', S.part); fillEx(); buildFree(); if (S.mode == 'free') A.E = null; card();
+    const m = S.mode; S.mode = 'ex'; const id = S.ex[S.part]; setEx(id); if (!first || !S.play) rewind(); setMode(m); setView(S.mode == 'ex' ? A.E.view : 'back34', true); paint(); icon();
+  }
+
+  // ---------- перетаскивание точек: позу подбираем так, чтобы точка шла за пальцем
+  const ray = new T3.Raycaster(), pv = new T3.Vector3(), W2 = () => [el.clientWidth, el.clientHeight];
+  const scrW = p => { const [w, h] = W2(); pv.set(p[0] / 100, p[1] / 100, p[2] / 100).project(cam); return [(pv.x + 1) / 2 * w, (1 - pv.y) / 2 * h]; };
+  const evXY = ev => { const b = el.getBoundingClientRect(); return [ev.clientX - b.left, ev.clientY - b.top]; };
+  function dragTo(k, ev) {
+    const t = evXY(ev), at = F => { const st = A.freeState(F); return scrW(app(rootX(st.root), A.pts[k](A.rig.solve(st.P[0])))); }; let F = S.F;
+    for (let it = 0; it < 5; it++) {
+      const s = at(F), e = [t[0] - s[0], t[1] - s[1]]; if (Math.hypot(...e) < 1) break; const h = 1.5, a = at(A.step[k](F, h, 0)), b = at(A.step[k](F, 0, h)), J = [(a[0] - s[0]) / h, (b[0] - s[0]) / h, (a[1] - s[1]) / h, (b[1] - s[1]) / h];
+      const l = 1.2, p = J[0] * J[0] + J[2] * J[2] + l, q = J[0] * J[1] + J[2] * J[3], r = J[1] * J[1] + J[3] * J[3] + l, u = J[0] * e[0] + J[2] * e[1], v = J[1] * e[0] + J[3] * e[1], D = p * r - q * q; let da = (r * u - q * v) / D, db = (p * v - q * u) / D; const m = Math.max(1, Math.hypot(da, db) / 12); F = A.step[k](F, da / m, db / m);
+    }
+    S.free[S.part] = F; syncFree(true);
+  }
+  function dragDir(ev) { // стрелка: направление от точки приложения к пальцу
+    const b = el.getBoundingClientRect(); ray.setFromCamera({ x: (ev.clientX - b.left) / b.width * 2 - 1, y: 1 - (ev.clientY - b.top) / b.height * 2 }, cam);
+    const O = ray.ray.origin.toArray(), Dv = ray.ray.direction.toArray(), sg = A.fx.sign, c = app(rootX(cur.root), A.fx.pt).map(v => v / 100), now = A.tip.map(v => v / 100), r = len(sub(now, c)), m = dot(sub(c, O), Dv), q = add(O, mul(Dv, m)), h = len(sub(q, c)); let d;
+    if (h >= r) d = sub(q, c); else { const s = Math.sqrt(r * r - h * h), a = add(q, mul(Dv, -s)), z = add(q, mul(Dv, s)); d = sub(len(sub(a, now)) < len(sub(z, now)) * 1.15 ? a : z, c); }
+    setOwn(mul(norm(d), sg)); syncFree();
+  }
+  const drag = (id, f) => { const k = $(id).firstChild; k.onpointerdown = e => { save(); k.setPointerCapture(e.pointerId); const [x, y] = evXY(e), m = scrW(id == 'kF' ? A.tip : app(rootX(cur.root), A.pts[id](X))), ox = x - m[0], oy = y - m[1]; k.onpointermove = v => f({ clientX: v.clientX - ox, clientY: v.clientY - oy }); }; k.onpointerup = k.onpointercancel = () => { k.onpointermove = null; setTimeout(keepIn, 60); }; };
+  drag('kE', ev => dragTo('kE', ev)); drag('kW', ev => dragTo('kW', ev)); drag('kF', dragDir);
+
+  // ---------- подписи на модели
+  const idRT = new T3.WebGLRenderTarget(4, 4), px = { w: 0, h: 0, d: null }; let idAt = 0;
+  function idPass() {
+    const s = R.getSize(new T3.Vector2()), W = Math.max(2, s.x >> 1), H = Math.max(2, s.y >> 1); if (px.w != W || px.h != H) { idRT.setSize(W, H); px.w = W; px.h = H; px.d = new Uint8Array(W * H * 4); }
+    const swap = []; scene.traverse(o => { if (o.isMesh) { swap.push([o, o.material, o.visible]); if (o.userData.skip) o.visible = false; else o.material = o.userData.id; } });
+    const sh = R.shadowMap.enabled; R.shadowMap.autoUpdate = false; R.setRenderTarget(idRT); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(idRT, 0, 0, W, H, px.d); R.setRenderTarget(null); R.shadowMap.autoUpdate = true; swap.forEach(([o, m, v]) => { o.material = m; o.visible = v; });
+  }
+  const idOf = (x, y) => { const a = Math.round(x / 2), b = px.h - 1 - Math.round(y / 2); return a < 0 || b < 0 || a >= px.w || b >= px.h ? 0 : px.d[(b * px.w + a) * 4]; };
+  const scr = p => scrW(app(rootX(cur.root), p));
+  const surf = a => { const p = add(a.p, mul(a.o, a.T * A.U.uMass.value)), r = A.rig.skin(X, p, a.w), t = A.UH[0].uT.value.image.data, i = (a.j * A.K + a.k) * 4; return a.j < A.N && t[i + 3] ? [r[0] + t[i], r[1] + t[i + 1], r[2] + t[i + 2]] : r; };
+  function labels(t, dt) {
+    const { MU, INFO, act, lenPct, U, anchors, lab } = A;
+    const W = el.clientWidth, H = el.clientHeight; if (t - idAt > 140) { idAt = t; idPass();
+      const score = i => S.color == 'work' ? act[i] : S.color == 'length' ? Math.abs(lenPct[i] - .5) * 1.6 : .5;
+      const list = MU.map((m, i) => i).filter(i => INFO[MU[i].key] && U.uVis.value[i] == 1 && (S.sel ? MU[i].key == S.sel : score(i) > .28));
+      for (const k in lab) { lab[k].was = lab[k].on; lab[k].on = false; }
+      for (const i of list) { const k = MU[i].key; let best = null; const an = anchors[k], old = lab[k] && lab[k].a; const vis = a => { const [x, y] = scr(surf(a)); return idOf(x, y) == i + 1 && idOf(x + 4, y) == i + 1 && idOf(x, y + 4) == i + 1; }; if (old && vis(old)) best = old; else best = an.find(vis); if (best) { lab[k] = lab[k] || {}; lab[k].a = best; if (!lab[k].was) lab[k].y = undefined; lab[k].on = true; lab[k].s = score(i); lab[k].i = i; } } }
+    const max = small.matches ? 4 : 7, on = Object.entries(lab).filter(([, l]) => l.on).sort((a, b) => b[1].s - a[1].s).slice(0, max); let svg = '';
+    const host = $('labels'); for (const b of host.children) b.dataset.k && !on.some(([k]) => k == b.dataset.k) && (b.hidden = true);
+    const sides = [[], []]; const cx = W / 2; for (const [k, l] of on) { l.p = scr(surf(l.a)); if (l.side === undefined || Math.abs(l.p[0] - cx) > 40) l.side = l.p[0] < cx ? 0 : 1; sides[l.side].push([k, l]); }
+    const top = small.matches ? 98 : 116, bot = H - (small.matches ? 132 : 150), gap = small.matches ? 28 : 34;
+    sides.forEach((s, sd) => {
+      s.sort((a, b) => a[1].p[1] - b[1].p[1]); let y = top; const ys = s.map(([, l]) => y = Math.max(y + 0, Math.min(l.p[1] - 14, bot)) + gap).map(v => v - gap); for (let j = ys.length - 1, lim = bot; j >= 0; j--) { ys[j] = Math.min(ys[j], lim); lim = ys[j] - gap; }
+      s.forEach(([k, l], j) => {
+        let b = l.el; if (!b) { b = l.el = document.createElement('button'); b.dataset.k = k; b.innerHTML = (INFO[k].l || INFO[k].n) + '<i></i>'; b.onclick = () => pick(k); host.append(b); } b.hidden = false; b.lastChild.textContent = S.color == 'work' ? Math.round(act[l.i] * 100) + '%' : '';
+        const bw = b.offsetWidth, reach = small.matches ? 8 : Math.max(14, Math.min(W * .5 - 330, 90)), tx = sd ? W - bw - reach : reach; l.y = l.y === undefined || calm ? ys[j] : lerp(l.y, ys[j], Math.min(1, dt * 14)); if (Math.abs(l.y - ys[j]) > .5) dirty = true;
+        b.style.transform = `translate(${tx}px,${l.y}px)`; const x0 = sd ? tx : tx + bw; svg += `<path d="M${x0} ${l.y + 14}L${l.p[0]} ${l.p[1]}" stroke="#fff" stroke-opacity=".6" fill="none"/><circle cx="${l.p[0]}" cy="${l.p[1]}" r="3.5" fill="#fff"/>`;
+      });
+    });
+    $('lines').innerHTML = svg;
+    if (S.mode == 'free') {
+      const put = (k, e) => { const p = [clamp(e[0], 24, W - 24), clamp(e[1], 24, H - 24)]; $(k).style.transform = `translate(${p[0]}px,${p[1]}px)`; return p; }, q = ['kE', 'kW'].map(k => put(k, scr(A.pts[k](X)))); $('kF').hidden = !arrow.visible;
+      if (arrow.visible) { // жёлтая точка не прячется под красными
+        let e = scrW(A.tip); const c = scrW(app(rootX(cur.root), A.fx.pt)), far = p => q.every(o => Math.hypot(p[0] - o[0], p[1] - o[1]) > 47), l = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1, a = l > 8 ? [(e[0] - c[0]) / l, (e[1] - c[1]) / l] : [.7, -.7];
+        const at = (n, b) => { const o = b / 180 * Math.PI, x = a[0] * Math.cos(o) - a[1] * Math.sin(o), y = a[0] * Math.sin(o) + a[1] * Math.cos(o); return [clamp(e[0] + x * n, 24, W - 24), clamp(e[1] + y * n, 24, H - 24)]; };
+        if (!far(at(0, 0))) search: for (let n = 6; n <= 96; n += 6) for (const b of [0, 40, -40, 90, -90, 180]) if (far(at(n, b))) { e = at(n, b); break search; }
+        put('kF', e); syncDir();
+      }
+    }
+  }
+  let down; R.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  R.domElement.addEventListener('pointerup', e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const b = el.getBoundingClientRect(); idPass(); const i = idOf(e.clientX - b.left, e.clientY - b.top) - 1; if (i >= 0 && A.INFO[A.MU[i].key]) pick(A.MU[i].key); else if (S.sel) pick(S.sel); });
+
+  // ---------- проигрывание
+  let frames = 0, fresh = false, clock = 0, way = 1, hold = false, dirty = true, last = 0;
+  const icon = () => { $('go').querySelector('path').setAttribute('d', S.play ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2l13 8-13 8z'); $('go').setAttribute('aria-label', S.play ? 'Пауза' : 'Играть'); };
+  $('go').onclick = () => { S.play = !S.play; if (S.play) { const u = Math.acos(1 - 2 * S.p) / Math.PI; clock = way > 0 ? u * .42 : .5 + (1 - u) * .42; } icon(); };
+  $('scrub').oninput = e => { const v = e.target.value / 1000; way = v >= S.p ? 1 : -1; S.p = v; S.play = false; hold = false; icon(); dirty = true; };
+  $('spd').onclick = () => { S.spd = { 1: .5, .5: .25, .25: 1 }[S.spd]; $('spd').textContent = { 1: '1×', .5: '½×', .25: '¼×' }[S.spd]; };
+  $('massR').value = S.mass; $('massR').oninput = e => { S.mass = +e.target.value; paint(); };
+  addEventListener('keydown', e => { if (e.target.matches('input,select,button')) return; if (e.key == ' ') { e.preventDefault(); $('go').click(); } });
+  const ease = u => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
+  function step(t) {
+    requestAnimationFrame(step); const dt = Math.min(.05, (t - last) / 1000); last = t; if (document.hidden || busy) return; const { NM, act, act2, want, want2, E } = A;
+    if (S.mode == 'ex') {
+      if (S.play) { clock = (clock + dt * S.spd / (E.d * 2.2)) % 1; const c = clock; if (c < .42) { S.p = ease(c / .42); way = 1; hold = false; } else if (c < .5) { S.p = 1; hold = true; } else if (c < .92) { S.p = 1 - ease((c - .5) / .42); way = -1; hold = false; } else { S.p = 0; hold = true; } $('scrub').value = S.p * 1000; dirty = true; }
+      const ec = S.play && way < 0 && !hold && !E.pose ? .72 : 1; for (let i = 0; i < NM; i++) { want[i] = actAt(E, i, S.p) * ec; want2[i] = actAt2(E, i, S.p) * ec; }
+      $('phase').textContent = E.pose ? (S.p > .97 ? 'Пик напряжения' : way > 0 ? 'Напрягаем' : 'Отпускаем') : S.p > .985 ? (E.low ? 'Вверху' : 'Конечная точка') : S.p < .015 ? (E.low ? 'Внизу' : 'Старт') : way > 0 ? 'Усилие' : 'Возврат';
+      if (dirty) applyPose(poseAt(S.p), S.p); else { for (let h = 0; h < 2; h++) if (!h || A.path[0].P[1] !== A.path[0].P[0]) { const i = A.path.findIndex(s => !s.tx || !s.tx[h]); if (i >= 0) { keyShape(A, i, h); break; } } }
+    } else if (dirty) {
+      const st = A.freeState(S.F); applyPose(st); if (calc) { calc = false; const fx = A.fx || effort(st), two = st.P[1] === st.P[0], a = arrow.visible ? A.solve(S.F, fx, toT([0, -1, 0], st.root.lean)) : A.solve({ ...S.F, kg: 0 }, { ...effort(st), mag: 0 }, toT([0, -1, 0], st.root.lean)); for (let i = 0; i < NM; i++) { want[i] = a[i]; want2[i] = two ? a[i] : 0; } }
+    }
+    let mv = 0; const k = calm ? 1 : Math.min(1, dt * 11); for (let i = 0; i < NM; i++) { const d = want[i] - act[i], d2 = want2[i] - act2[i]; act[i] += d * k; act2[i] += d2 * k; mv = Math.max(mv, Math.abs(d), Math.abs(d2)); A.UH[0].uAct.value[i] = act[i]; A.UH[1].uAct.value[i] = act2[i]; } if (mv > .004) dirty = true;
+    if (fly) { const u = ease((t - fly.s) / 700); const a = fly.p0.clone().sub(fly.t0), b = fly.p.clone().sub(fly.t), sa = new T3.Spherical().setFromVector3(a), sb = new T3.Spherical().setFromVector3(b); let dth = sb.theta - sa.theta; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI; ctl.target.lerpVectors(fly.t0, fly.t, u); cam.position.setFromSpherical(new T3.Spherical(lerp(sa.radius, sb.radius, u), lerp(sa.phi, sb.phi, u), sa.theta + dth * u)).add(ctl.target); if (u >= 1) fly = null; dirty = true; }
+    ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
+    const was = idAt; scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
+  }
+  // на телефоне слои и масса уходят со сцены в панель
+  const dock = () => { if (small.matches) $('mode').after($('layer'), $('mass')); else $('color').after($('layer'), $('mass')); }; dock(); small.addEventListener('change', dock);
+  const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); dirty = true; };
+  size(); const mode0 = S.mode; enter(true); if (mode0 == 'ex') rewind();
+  const ro = new ResizeObserver(() => { size(); if (vw) setView(vw, true); }); ro.observe(el);
+  $('wait').hidden = true; requestAnimationFrame(step);
+  setTimeout(() => mount(NAMES.find(n => n != S.part)).then(() => dirty = true).catch(e => console.error(e)), 900); // вторая половина догружается в фоне
+  window.claude?.hot?.snapshot(() => { const { F, ...o } = S; return o; });
+  window.__app = { S, parts, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
+}
+const start = d => boot(d).catch(e => { console.error(e); const w = $('waitT'); $('wait').hidden = false; if (w) w.parentNode.textContent = 'Модель не запустилась. Нужен браузер с WebGL 2: обновите его или откройте страницу на другом устройстве.'; });
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+}

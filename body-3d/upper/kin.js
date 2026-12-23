@@ -83,12 +83,13 @@ function Rig(M) {
   const FLEX = qrot(qax(J.EA, .3), sub(J.UH, J.EL))[2] > sub(J.UH, J.EL)[2] ? 1 : -1, PRO = M.pro || 1;
 
   // точка мягкой ткани: смешивание двойных кватернионов
-  function skin(X, p, w) {
+  const skin = (X, p, w) => skinQ(X, p, w)[0];
+  function skinQ(X, p, w) {
     let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0;
     for (let i = 0; i < 6; i++) { const k = w[i]; if (!k) continue; const q = X[i].q, u = X[i].d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; }
     const n = 1 / Math.hypot(a, b, c, d); a *= n; b *= n; c *= n; d *= n; e *= n; f *= n; g *= n; h *= n;
     const r = qrot([a, b, c, d], p);
-    return [r[0] + 2 * (d * e - a * h + b * g - c * f), r[1] + 2 * (d * f - b * h + c * e - a * g), r[2] + 2 * (d * g - c * h + a * f - b * e)];
+    return [[r[0] + 2 * (d * e - a * h + b * g - c * f), r[1] + 2 * (d * f - b * h + c * e - a * g), r[2] + 2 * (d * g - c * h + a * f - b * e)], [a, b, c, d]];
   }
   const strands = M.strands, S0 = new Float64Array(strands.length);
   // Натянутые волокна: ломаная между точками крепления, огибающая головку плеча и рёбра.
@@ -117,15 +118,11 @@ function Rig(M) {
   }
   const qlen = () => { let l = 0; for (let i = 3; i < K * 3; i += 3) l += Math.hypot(Q[i] - Q[i - 3], Q[i + 1] - Q[i - 2], Q[i + 2] - Q[i - 1]); return l; };
   function lengths(X, out) { out = out || new Float64Array(strands.length); const gh = app(X[2], J.GH); for (let j = 0; j < strands.length; j++) { taut(j, X, gh); out[j] = qlen(); } return out; }
-  // Поправка формы мышцы: насколько натянутая нить отошла от «резиновой» (в покое — ноль)
-  const REST_D = new Float32Array(strands.length * K * 3); let restReady = false;
-  function offsets(X, out, L) { // out: RGBA-текстура K×strands, A = удлинение волокна
-    const gh = app(X[2], J.GH);
-    for (let j = 0; j < strands.length; j++) {
-      const s = strands[j]; taut(j, X, gh); const l = qlen(); if (L) L[j] = l;
-      for (let k = 0; k < K; k++) { const p = skin(X, s.p[k], s.w[k]), i = (j * K + k), n = i * 3; for (let a = 0; a < 3; a++) out[i * 4 + a] = Q[k * 3 + a] - p[a] - (restReady ? REST_D[n + a] : 0); out[i * 4 + 3] = l / S0[j]; }
-    }
-  }
+  const LAYER = { subsc: 0, supra: 0, serr: 0, pmin: 1, corb: 1, infra: 1, tmin: 1, tmaj: 1, lev: 1, rhom: 2, brach: 1, triS: 1, triL: 2, bic: 2, lat: 3, pecC: 3, pecS: 3, deltA: 4, deltM: 4, deltP: 4, trapU: 5, trapM: 5, trapL: 5 };
+  // широчайшая и трапеция лежат поверх лопаточных мышц, куда бы ни уехала лопатка; «наружу» — нормаль к рёбрам
+  const ribN = (x, py, pz) => { const y = py - E[0], z = pz - E[1], Yy = (ca * y + sa * z) / E[3] / E[3], Z = (-sa * y + ca * z) / E[4] / E[4], X0 = x / E[2] / E[2], n = Math.hypot(X0, Yy, Z) || 1; return [X0 / n, (ca * Yy - sa * Z) / n, (sa * Yy + ca * Z) / n]; };
+  const DYN = [['lat', 'infra', ribN], ['lat', 'serr', ribN], ['lat', 'rhom', ribN], ['trapL', 'lat', ribN], ['trapL', 'infra', ribN], ['trapM', 'infra', ribN], ['trapL', 'rhom', ribN], ['trapM', 'rhom', ribN], ['lat', 'triL'], ['pecS', 'bic'], ['deltA', 'bic'], ['deltP', 'triL']];
+  let shape = null; const offsets = (X, out, L) => shape(X, out, L, S0, qlen, app(X[2], J.GH));
   const byMuscle = (L, f) => M.muscles.map((m, i) => { const [a, n] = m.strands; if (!n) return 0; let s = 0; for (let j = a; j < a + n; j++) s += f ? f(L[j], j) : L[j]; return s / n; });
 
   // --- оценка работы мышц в произвольной позе --------------------------------------------------
@@ -159,9 +156,9 @@ function Rig(M) {
   function lerp3(a, b, t) { return add(mul(a, 1 - t), mul(b, t)); }
   { // поза покоя (как в атласе): опорные длины и формы
     const I = [0, 1, 2, 3, 4, 5].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
-    lengths(I, S0); offsets(I, tmp); for (let i = 0; i < strands.length * K; i++) for (let a = 0; a < 3; a++) REST_D[i * 3 + a] = tmp[i * 4 + a]; restReady = true;
+    lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN }); offsets(I, tmp); shape.rest(tmp);
   }
-  return { K, offsets, J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M };
+  return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M };
 }
-root.Kin = { Rig, qrot, qax, qm, qinv, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D };
+root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
 })(typeof window == 'undefined' ? globalThis : window);

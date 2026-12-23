@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Нога в движении</title>
-<meta name="claude:search" content="Интерактивная 3D-модель мышц и скелета ноги и таза для бодибилдинга. Выберите упражнение или двигайте ногу сами: видно, как работают, укорачиваются и растягиваются ягодичные, бицепс бедра, квадрицепс, приводящие и икроножные. Анатомический атлас, écorché, 3D leg anatomy, glutes, hamstrings, calves, muscle activation viewer.">
+<title>Тело в движении</title>
+<meta name="claude:search" content="Интерактивная 3D-модель мышц и скелета верха и низа тела для бодибилдинга. Выберите упражнение или двигайте рукой и ногой сами, поворачивайте стрелку усилия: видно, какие мышцы работают, укорачиваются и растягиваются. Дельты, трапеция, лопатки, спина, грудь, ягодичные, бицепс бедра, квадрицепс, икроножные. Анатомический атлас, 3D muscle anatomy, shoulder, scapula, glutes, hamstrings, calves, muscle activation viewer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap">
 <style>
@@ -30,7 +30,7 @@ h1{position:absolute;left:24px;top:18px;margin:0;font-size:34px;line-height:1.05
 .seg{display:flex;gap:2px;padding:3px;border-radius:10px;background:#062021c9}
 .seg button{min-height:38px;padding:0 12px;border-radius:7px;font-size:14px;font-weight:500;color:#cfe0dd;white-space:nowrap}
 .seg [aria-pressed=true]{background:#fff;color:#0b2324}
-#views{position:absolute;left:24px;top:62px}
+#viewbar{position:absolute;left:24px;top:62px;display:flex;gap:8px;flex-wrap:wrap}.force{background:#e0a100e0}.big{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);margin-bottom:10px}.big button{min-height:48px;font-size:16px;font-weight:600;color:var(--mute)}.big [aria-pressed=true]{background:var(--red);color:#fff}h3{margin:22px 0 0;font-size:16px;font-weight:700}#free .chk{display:flex;gap:10px;align-items:center;min-height:44px;line-height:1.3}#free .chk input{width:22px;height:22px;flex:none;accent-color:var(--red)}
 #dock{position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-direction:column;gap:10px}
 #opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 #play{display:flex;gap:12px;align-items:center;padding:8px 14px 8px 8px;border-radius:12px;background:#062021c9}
@@ -77,20 +77,21 @@ details p{margin:0 0 10px}a{color:inherit}
 @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 330px}.seg button{padding:0 9px}}
 @media(max-width:820px){html,body{height:auto}main{display:block;height:auto}#stage{height:min(72vh,680px);height:min(72svh,680px);position:sticky;top:0;z-index:2}
  aside{overflow:visible;border:0;padding:14px 16px 28px}#card{margin-inline:-16px;padding-inline:16px}
- h1{font-size:24px;left:16px;top:14px}#views{top:50px;left:10px;right:10px}#views button{flex:1;padding:0 4px;min-height:36px}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
+ h1{font-size:24px;left:16px;top:14px}#viewbar{top:50px;left:10px;right:10px;flex-wrap:nowrap;gap:4px}#views{flex:1}#views button{flex:1 1 auto;padding:0 3px;min-height:36px;font-size:11.5px;white-space:nowrap}#full{min-height:36px;padding:0 6px;font-size:11.5px;white-space:nowrap}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
  #play{padding:4px 10px 4px 5px}#go{width:40px;height:40px}#phase{width:7.4em;font-size:13px}#labels button{font-size:13px;padding:3px 6px}#stage{height:max(420px,58svh)}
  aside #layer{margin-top:10px;background:var(--soft)}aside #layer button{flex:1;color:var(--mute)}aside #layer [aria-pressed=true]{background:var(--ink);color:var(--bg)}aside #mass{margin-top:8px;height:44px;background:var(--soft)}}
 </style>
 </head>
 <body>
 <main>
- <section id="stage" aria-label="3D-модель ноги">
+ <section id="stage" aria-label="3D-модель тела">
   <div id="wait"><div><strong id="waitT">Загружаю модель</strong><br>около 4 МБ</div></div>
   <svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
   <div id="kE" hidden style="position:absolute;left:0;top:0"><button class="knob" data-n="колено" aria-label="Тащите, чтобы двигать колено"></button></div>
   <div id="kW" hidden style="position:absolute;left:0;top:0"><button class="knob" data-n="голень" aria-label="Тащите, чтобы сгибать колено"></button></div>
-  <h1>Нога в движении</h1>
-  <div id="views" class="seg" role="group" aria-label="Ракурс"></div>
+  <div id="kF" hidden style="position:absolute;left:0;top:0"><button class="knob force" data-n="усилие" aria-label="Тащите, чтобы повернуть усилие"></button></div>
+  <h1>Тело в движении</h1>
+  <div id="viewbar"><div id="views" class="seg" role="group" aria-label="Ракурс"></div><div class="seg"><button id="full" aria-pressed="false">Всё тело</button></div></div>
   <div id="dock">
    <div id="opts">
     <div class="seg" id="color" role="group" aria-label="Что показывает цвет"></div>
@@ -102,6 +103,7 @@ details p{margin:0 0 10px}a{color:inherit}
   </div>
  </section>
  <aside>
+  <div id="part" class="seg big" role="group" aria-label="Часть тела"></div>
   <div id="mode" class="seg" role="group" aria-label="Режим"><button data-m="ex">Упражнения</button><button data-m="free">Двигать самому</button></div>
   <div id="ex"><div id="pickr"><button id="prev" aria-label="Предыдущее">‹</button><select id="exS" aria-label="Упражнение или поза"></select><button id="next" aria-label="Следующее">›</button></div><p id="tip"></p></div>
   <div id="free" hidden></div>
@@ -110,19 +112,24 @@ details p{margin:0 0 10px}a{color:inherit}
   <p id="len">Полоса — усилие. Длина: 0% — мышца полностью укорочена, 100% — полностью растянута.</p>
   <ul id="list"></ul>
   <details><summary>Откуда данные и насколько это точно</summary>
-   <p>Форма костей и мышц взята из открытого атласа, это не рисунок. В упражнениях стоя стопы неподвижны на полу, а углы в тазобедренном, коленном и голеностопном суставах вычисляются под положение таза. Надколенник скользит по бедру на связке постоянной длины, мышцы огибают головку бедра и мыщелки колена. Позвоночник показан прямым и не гнётся.</p>
+   <p>Форма костей и мышц взята из открытого атласа, это не рисунок. Лопатка скользит по рёбрам и поворачивается вместе с рукой, надколенник ходит на связке постоянной длины, стопы в упражнениях стоя не двигаются. Мышцы огибают кости и отодвигают соседей, чтобы не проходить друг сквозь друга, но на пределе сгиба мелкие пересечения остаются. Позвоночник не гнётся.</p>
    <p>Проценты в упражнениях — обобщённая оценка по ЭМГ-исследованиям. У разных людей, весов и техник они заметно отличаются. Сравнивайте мышцы между собой, а не читайте число как точное измерение.</p>
-   <p>В режиме «Двигать самому» усилия рассчитываются для правой ноги: для каждой мышцы берётся плечо силы в этой позе и ищется самое экономное распределение, которое удержит нагрузку. Для опоры взят человек весом 75 кг. Это упрощённая модель, не медицинский инструмент.</p>
+   <p>В режиме «Двигать самому» усилия рассчитываются для правой руки или ноги: для каждой мышцы берётся плечо силы в этой позе и ищется самое экономное распределение, которое создаст усилие по стрелке. Для опоры на ноги взят человек весом 75 кг. Это упрощённая модель, не медицинский инструмент.</p>
    <p>Сетки: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>, CC BY-SA 4.0, на основе <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html">BodyParts3D</a> © The Database Center for Life Science, CC BY 4.0. Сетки взяты из набора Svitylo 3D Anatomy Atlas, упрощены, пальцы согнуты, добавлены подвижность и рост массы. Изменённая модель распространяется по <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ru">CC BY-SA 4.0</a>.</p>
-   <p>Уровни работы опираются на исследования: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033">обзор ЭМГ большой ягодичной</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1279170/full">ягодичный мост и присед</a>, <a href="https://link.springer.com/article/10.1007/s00421-019-04181-y">глубина приседа и объём мышц</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/33009197">сгибания сидя и лёжа</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full">подъёмы на носки стоя и сидя</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410">обзор ЭМГ средней и малой ягодичных</a>.</p>
+   <p>Ритм лопатки: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2657311">Ludewig и соавт., 2009</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2841046">Braman и соавт., 2009</a>. Дельты в упражнениях: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677">Campos и соавт., 2020</a>. Трапеция при сведении лопаток: <a href="https://www.jospt.org/doi/10.2519/jospt.2010.3018">Oyama и соавт., 2010</a>.</p>
+   <p>Уровни работы ног опираются на исследования: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033">обзор ЭМГ большой ягодичной</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1279170/full">ягодичный мост и присед</a>, <a href="https://link.springer.com/article/10.1007/s00421-019-04181-y">глубина приседа и объём мышц</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/33009197">сгибания сидя и лёжа</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full">подъёмы на носки стоя и сидя</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410">обзор ЭМГ средней и малой ягодичных</a>.</p>
   </details>
  </aside>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
-<script src="kin.js"></script>
-<script src="data.js"></script>
-<script src="model.js"></script>
+<script src="upper/kin.js"></script>
+<script src="lower/kin.js"></script>
+<script src="contact.js"></script>
+<script src="upper/data.js"></script>
+<script src="lower/data.js"></script>
+<script src="upper/part.js"></script>
+<script src="lower/part.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
