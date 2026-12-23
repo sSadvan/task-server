@@ -48,7 +48,7 @@ function Rig(M) {
   // Обратная кинематика: foot = {x от средней линии, y, z подушечки стопы, pitch подъём пятки, toe разворот носка}
   const KEYS = ['hf', 'ab', 'hr', 'kf', 'df', 'inv'];
   function ik(R, foot, guess) {
-    const r = root(R), qa = qm(qax(YA, -(foot.toe || 0) * D), qax(XA, (foot.pitch || 0) * D)), ball = [-foot.x, J.BA[1] + (foot.y || 0), foot.z];
+    const r = root(R), qy = qax(YA, -(foot.toe || 0) * D), qx = qax(XA, (foot.pitch || 0) * D), qa = foot.sled ? qm(qx, qy) : qm(qy, qx), ball = [-foot.x, J.BA[1] + (foot.y || 0), foot.z];
     const an = unroot(r, add(ball, qrot(qa, sub(J.AN, J.BA)))), qt = qm(qinv(r.q), qa);
     const P = { hf: 10, ab: 3, hr: 5, kf: 20, df: 5, inv: 0, ...guess };
     const res = () => { const X = solve(P), a = app(X[3], J.AN), e = qlog(qm(qinv(qt), X[4].q)); return [a[0] - an[0], a[1] - an[1], a[2] - an[2], e[0] * 120, e[1] * 120, e[2] * 120]; };

@@ -156,7 +156,7 @@ function Rig(M) {
   function lerp3(a, b, t) { return add(mul(a, 1 - t), mul(b, t)); }
   { // поза покоя (как в атласе): опорные длины и формы
     const I = [0, 1, 2, 3, 4, 5].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
-    lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN }); offsets(I, tmp); shape.rest(tmp);
+    lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN, mid: ['rhom', 'trapM', 'trapL', 'lat'] }); offsets(I, tmp); shape.rest(tmp);
   }
   return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M };
 }

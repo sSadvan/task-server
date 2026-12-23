@@ -80,6 +80,7 @@ details p{margin:0 0 10px}a{color:inherit}
  h1{font-size:24px;left:16px;top:14px}#viewbar{top:50px;left:10px;right:10px;flex-wrap:nowrap;gap:4px}#views{flex:1}#views button{flex:1 1 auto;padding:0 3px;min-height:36px;font-size:11.5px;white-space:nowrap}#full{min-height:36px;padding:0 6px;font-size:11.5px;white-space:nowrap}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
  #play{padding:4px 10px 4px 5px}#go{width:40px;height:40px}#phase{width:7.4em;font-size:13px}#labels button{font-size:13px;padding:3px 6px}#stage{height:max(420px,58svh)}
  aside #layer{margin-top:10px;background:var(--soft)}aside #layer button{flex:1;color:var(--mute)}aside #layer [aria-pressed=true]{background:var(--ink);color:var(--bg)}aside #mass{margin-top:8px;height:44px;background:var(--soft)}}
+#tech ol{margin:8px 0 0;padding-left:22px}#tech li{margin:0 0 6px;font-size:15px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -105,7 +106,7 @@ details p{margin:0 0 10px}a{color:inherit}
  <aside>
   <div id="part" class="seg big" role="group" aria-label="Часть тела"></div>
   <div id="mode" class="seg" role="group" aria-label="Режим"><button data-m="ex">Упражнения</button><button data-m="free">Двигать самому</button></div>
-  <div id="ex"><div id="pickr"><button id="prev" aria-label="Предыдущее">‹</button><select id="exS" aria-label="Упражнение или поза"></select><button id="next" aria-label="Следующее">›</button></div><p id="tip"></p></div>
+  <div id="ex"><div id="pickr"><button id="prev" aria-label="Предыдущее">‹</button><select id="exS" aria-label="Упражнение или поза"></select><button id="next" aria-label="Следующее">›</button></div><p id="tip"></p><div id="tech" hidden></div></div>
   <div id="free" hidden></div>
   <div id="card" hidden></div>
   <h2 id="lt">Кто работает</h2>
@@ -126,6 +127,7 @@ details p{margin:0 0 10px}a{color:inherit}
 <script src="upper/kin.js"></script>
 <script src="lower/kin.js"></script>
 <script src="contact.js"></script>
+<script src="fit.js"></script>
 <script src="upper/data.js"></script>
 <script src="lower/data.js"></script>
 <script src="upper/part.js"></script>

@@ -76,6 +76,8 @@ root.Kin.Shape = function (M, K, LAYER, skinQ, taut, Q, opt) {
     }
     if (ready && opt.contacts !== false) resolve();
     for (let i = 0; i < NN; i++) for (let a = 0; a < 3; a++) out[i * 4 + a] = Yp[i * 3 + a] - B0[i * 3 + a];
+    // мышцы спины не заходят за позвоночник на другую сторону
+    for (const k of opt.mid || []) { const [s0, n] = MU[IX[k]].strands; for (let i = s0 * K; i < (s0 + n) * K; i++) { const lim = Math.max(P0[i * 3], -9), x = B0[i * 3] + out[i * 4]; if (x > lim) out[i * 4] -= x - lim; } }
     // широкие веерные мышцы (ягодичная): сдвиг меняется от нити к нити плавно, иначе веер рвётся у места прикрепления
     for (const [ka, kb, n] of opt.even || []) {
       const s0 = MU[IX[ka]].strands[0], s1 = MU[IX[kb]].strands[0] + MU[IX[kb]].strands[1] - 1;

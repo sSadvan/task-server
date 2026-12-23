@@ -21,7 +21,7 @@ async function boot(saved) {
 
   const HP = [0, 860.78, 48.42], V = a => new T3.Vector3(a[0], a[1], a[2]), Y = new T3.Vector3(0, 1, 0), ONE = new T3.Vector3(1, 1, 1), Qt = q => new T3.Quaternion(...q);
   const idBone = new T3.MeshBasicMaterial({ color: 0 }), boneMat = new T3.MeshStandardMaterial({ color: 0xd9c9aa, roughness: .62 }), cartMat = new T3.MeshStandardMaterial({ color: 0x9fb3ab, roughness: .5 }), steel = new T3.MeshStandardMaterial({ color: 0x20292b, roughness: .35, metalness: .6 }), chrome = new T3.MeshStandardMaterial({ color: 0xc9d2d2, roughness: .25, metalness: .7 });
-  const pad = new T3.MeshStandardMaterial({ color: 0x0f3033, roughness: .85 }), disc = steel.clone(); disc.transparent = true;
+  const pad = new T3.MeshStandardMaterial({ color: 0x0f3033, roughness: .85 }), disc = steel.clone(), frame_ = new T3.MeshStandardMaterial({ color: 0x1b2527, roughness: .82, metalness: .15 }), glass = new T3.MeshStandardMaterial({ color: 0x8fb5b2, roughness: .6, transparent: true, opacity: .3, depthWrite: false }); disc.transparent = true;
   // вторая половина тела — полупрозрачный скелет
   const veil = new T3.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .8 }); veil.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.60,.76,.74);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),1.8);diffuseColor.a=.05+fr*.38;\n#include <output_fragment>'); };
   const mesh = (g, m, p, id) => { const x = new T3.Mesh(g, m); x.castShadow = x.receiveShadow = true; x.frustumCulled = false; x.userData.id = id || idBone; p.add(x); return x; };
@@ -30,7 +30,15 @@ async function boot(saved) {
   const cyl = (r, h, m, r2) => prop(new T3.CylinderGeometry(r2 || r, r, h, 32), m), box = (a, b, c, m) => prop(new T3.BoxGeometry(a / 100, b / 100, c / 100), m);
   const world = new T3.Group(); scene.add(world);
   const bar = new T3.Group(); { bar.add(cyl(.14, 21, chrome)); for (const s of [-1, 1]) for (const [r, w, x] of [[2.25, .42, 6.9], [2.25, .42, 7.4], [1.6, .3, 7.8]]) { const p = cyl(r, w, disc); p.position.y = s * x; bar.add(p); } bar.rotation.z = Math.PI / 2; world.add(bar); }
-  const props = { seat: box(440, 80, 420, pad), backR: box(460, 640, 70, pad), step_: box(620, 90, 260, steel), plate: box(700, 30, 420, steel), roll: cyl(.42, 4.6, pad), roll2: cyl(.42, 4.6, pad), padL: box(30, 90, 150, pad), padR: box(30, 90, 150, pad) }; props.roll.rotation.z = props.roll2.rotation.z = Math.PI / 2; Object.values(props).forEach(p => world.add(p));
+  const props = {  roll: cyl(.42, 4.6, pad) }; props.roll.rotation.z = Math.PI / 2; Object.entries(props).forEach(([k, p]) => { p.name = k; world.add(p); }); bar.name = 'bar';
+  // мягкие подушки со скруглёнными краями и трубы рам; размеры в мм, создаются по мере надобности
+  const rbox = (w, h, d, q) => { const g = new T3.BoxGeometry(w, h, d, 8, 6, 8), p = g.attributes.position, n = g.attributes.normal, c = [w / 2 - q, h / 2 - q, d / 2 - q]; for (let i = 0; i < p.count; i++) { const a = [p.getX(i), p.getY(i), p.getZ(i)], k = a.map((v, j) => clamp(v, -c[j], c[j])), e = sub(a, k), l = len(e); if (l > 1e-6) { const m = mul(e, 1 / l), z = add(k, mul(m, q)); p.setXYZ(i, ...z); n.setXYZ(i, ...m); } } return g; };
+  const reg = (k, x) => { x.name = k; props[k] = x; world.add(x); return x; };
+  const padOf = (k, w, t, l, m = pad) => { if (props[k]) { props[k].visible = true; return props[k]; } const x = prop(rbox(w / 100, t / 100, l / 100, Math.min(t / 2.2, 26) / 100), m); x.userData.box = [w / 100, t / 100, l / 100]; return reg(k, x); };
+  const rollOf = (k, q, l, m = pad) => { if (props[k]) { props[k].visible = true; return props[k]; } return reg(k, cyl(q / 100, l / 100, m)); };
+  const basis = (x, p, a, b, c) => { x.visible = true; x.position.set(p[0] / 100, p[1] / 100, p[2] / 100); x.quaternion.setFromRotationMatrix(new T3.Matrix4().makeBasis(V(a), V(b), V(c))); };
+  const axis = (x, p, a) => { x.visible = true; x.position.set(p[0] / 100, p[1] / 100, p[2] / 100); x.quaternion.setFromUnitVectors(Y, V(norm(a))); };
+  const tube = (k, a, b, q = 15) => { let x = props[k]; if (!x) x = reg(k, cyl(1, 1, frame_)); const d = sub(b, a), l = len(d); x.scale.set(q / 100, l / 100, q / 100); axis(x, mul(add(a, b), .5), d); };
   const floor = new T3.Mesh(new T3.CircleGeometry(14, 64), new T3.ShadowMaterial({ opacity: .34 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; floor.userData.skip = true; scene.add(floor);
   const ring = new T3.Mesh(new T3.RingGeometry(9.9, 10, 96), new T3.MeshBasicMaterial({ color: 0x8fc4bf, transparent: true, opacity: .28, side: T3.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = .01; ring.userData.skip = true; scene.add(ring);
   // стрелка усилия всегда поверх модели
@@ -40,7 +48,7 @@ async function boot(saved) {
   const quad = (a, b, c, p) => { const m = 2 * b - (a + c) / 2; return lerp(lerp(a, m, p), lerp(m, c, p), p); };
   const mix = (k, p) => { if (!Array.isArray(k)) return k; const o = {}; for (const n of new Set(k.flatMap(Object.keys))) { const v = k.map(q => q[n] || 0); o[n] = quad(v[0], v[1], v[2], p); } return o; };
   const place = (o, p, rx = 0, sc) => { o.visible = true; o.position.set(p[0] / 100, p[1] / 100, p[2] / 100); o.rotation.x = rx; if (sc) o.scale.set(...sc); };
-  const kit = { T3, V, Y, ONE, HP, cyl, box, steel, chrome, world, bar, disc, props, ghost, place, quad, mix, rootX, cam, ctl };
+  const kit = { T3, V, Y, ONE, HP, cyl, box, steel, frame: frame_, glass, chrome, world, bar, disc, props, ghost, place, quad, mix, rootX, cam, ctl, padOf, rollOf, basis, axis, tube };
 
   // ---------- одна половина тела: сетки, материалы, решатель
   const parts = {}, loading = {};
@@ -107,7 +115,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     // точки подписей на поверхности мышц
     const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * 6, v * 6 + 6)].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
     const z = () => new Float64Array(NM), A = { name, cfg, M, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
-    Object.assign(A, cfg.make(A, kit)); A.mk = A.path; A.path = null; return parts[name] = A;
+    A.mg = mg; Object.assign(A, cfg.make(A, kit)); A.fit = Fit(A, S, kit, keyShape); A.mk = A.path; A.path = null; return parts[name] = A;
   }
   let A = await mount(S.part), X, cur;
 
@@ -130,7 +138,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     }
     X = A.XX[0]; A.group.rotation.x = st.root.lean * Kin.D; A.group.position.set(0, st.root.y / 100, st.root.z / 100);
     const fx = S.mode == 'free' ? effort(st) : null; bar.visible = false; for (const k in props) { props[k].visible = false; }
-    A.gear(st, X, fx); legs(st);
+    A.fit.begin(st, A.XX, [0, 1].map(h => A.UH[h].uT.value.image.data), u); A.gear(st, X, fx); legs(st);
     arrow.visible = !!fx && S.F.kg + (fx.stance ? 1 : 0) > 0;
     if (arrow.visible) { const L = A.cfg.arm / 100, d = qrot(rq, fx.dirT), p = app(rootX(st.root), fx.pt).map(v => v / 100), a = fx.sign > 0 ? add(p, mul(d, .55)) : add(p, mul(d, -L - .05)); arrow.position.set(...a); arrow.quaternion.setFromUnitVectors(Y, V(d)); shaft.scale.y = L - .5; shaft.position.y = (L - .5) / 2; head.position.y = L - .25; A.tip = (fx.sign > 0 ? add(p, mul(d, .95 + L)) : add(p, mul(d, -L - .75))).map(v => v * 100); A.fx = fx; }
   }
@@ -237,7 +245,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   function fillEx() { $('exS').innerHTML = `<optgroup label="Упражнения">${A.EX.filter(e => !e.pose).map(opt).join('')}</optgroup><optgroup label="Позы на сцене">${A.EX.filter(e => e.pose).map(opt).join('')}</optgroup>`; }
   $('exS').onchange = e => go(e.target.value);
   const hop = d => go(A.EX[(A.EX.indexOf(A.E) + d + A.EX.length) % A.EX.length].id); $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
-  function drawEx() { $('exS').value = A.E.id; $('tip').textContent = A.E.t; }
+  function drawEx() { $('exS').value = A.E.id; $('tip').textContent = A.E.t; $('tech').hidden = !A.E.tech; $('tech').innerHTML = A.E.tech ? '<h3>Техника</h3><ol>' + A.E.tech.map(t => `<li>${t}</li>`).join('') + '</ol>' : ''; }
   let rows = [], rowAt = 0;
   function buildList() {
     const { MU, INFO, GROUPS, E } = A; let a = MU.map((m, i) => i).filter(i => INFO[MU[i].key]);
@@ -389,7 +397,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   $('wait').hidden = true; requestAnimationFrame(step);
   setTimeout(() => mount(NAMES.find(n => n != S.part)).then(() => dirty = true).catch(e => console.error(e)), 900); // вторая половина догружается в фоне
   window.claude?.hot?.snapshot(() => { const { F, ...o } = S; return o; });
-  window.__app = { S, parts, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
+  window.__app = { S, parts, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, rewind, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
 }
 const start = d => boot(d).catch(e => { console.error(e); const w = $('waitT'); $('wait').hidden = false; if (w) w.parentNode.textContent = 'Модель не запустилась. Нужен браузер с WebGL 2: обновите его или откройте страницу на другом устройстве.'; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);

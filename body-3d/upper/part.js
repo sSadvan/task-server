@@ -14,7 +14,7 @@
     const { rig, J, halves } = A, { T3, V, Y, cyl, steel, chrome, world, HP } = kit, { clamp, add, sub, mul, dot, cross, len, norm, qrot, qax, D, app } = Kin, TOP = HP[1];
     for (const h of halves) { // снаряды в руке, мм
       h.db = new T3.Group(); h.db.add(cyl(14, 150, chrome)); for (const s of [-1, 1]) { const a = cyl(50, 34, steel), b = cyl(40, 24, steel); a.position.y = s * 84; b.position.y = s * 112; h.db.add(a, b); } h.g.add(h.db);
-      h.bar = new T3.Group(); const b1 = cyl(13, 1, chrome), pl = cyl(150, 26, steel), pl2 = cyl(120, 22, steel); h.bar.add(b1, pl, pl2); h.bar.userData = { b1, pl, pl2 }; h.g.add(h.bar); h.cab = cyl(4, 1, chrome); h.g.add(h.cab);
+      h.bar = new T3.Group(); const b1 = cyl(13, 1, chrome), pl = cyl(150, 26, steel), pl2 = cyl(120, 22, steel); h.bar.add(b1, pl, pl2); h.bar.userData = { b1, pl, pl2 }; h.g.add(h.bar); h.cab = cyl(4, 1, chrome); h.g.add(h.cab); h.db.name = 'db'; h.bar.name = 'bar'; h.cab.name = 'cab';
     }
     // где таз: стоя, в наклоне, сидя, лёжа, в упоре
     function root(kind, L, P) {
@@ -33,15 +33,19 @@
     function legs(st, low) {
       const r = st.root, k = [st.kind, r.lean, r.y, r.z].map(v => v.toFixed ? v.toFixed(1) : v).join(); if (k == legKey) return legP; legKey = k; return legP = find(st, low, r); }
     function find(st, low, r) { const R = { lean: r.lean, y: r.y, z: r.z };
-      if (st.kind == 'plank') { let a = -30, b = 40; const at = hf => Kin.app(low.rig.root(R), low.rig.app(low.rig.solve({ hf, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 })[5], low.J.BA))[1]; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) < 22) a = m; else b = m; } return { hf: a, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 }; }
+      if (st.kind == 'plank') { let a = -30, b = 40; const at = hf => Kin.app(low.rig.root(R), low.rig.app(low.rig.solve({ hf, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 })[5], low.J.BA))[1]; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) < 38) b = m; else a = m; } return { hf: a, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 }; }
       const f = st.kind == 'seat' ? { x: 150, z: 395, toe: 10 } : st.kind == 'bench' ? { x: 230, z: r.z + 330 + 90 * Math.sin(-r.lean * D), toe: 18 } : { x: 105, z: 121, toe: 9 };
       return low.rig.ik(R, f, st.kind == 'stand' ? { hf: r.lean + 10, kf: 15 } : { hf: st.kind == 'seat' ? 85 : 20, kf: 80 });
     }
     const roll = kit.props.roll;
     function gear(st, X, fx) {
       const free = S.mode == 'free', e = free ? { eq: S.F.kg ? S.F.load == 'down' ? 'db' : 'cable' : null } : A.E, gp = rig.app(X[5], J.GR), ga = qrot(X[5].q, J.GA), W = p => app(kit.rootX(st.root), p), ln = st.root.lean * D;
-      if (st.kind == 'bench') { kit.place(kit.props.backR, W([0, 1215, -128]), ln, [.62, 1.45, 1]); kit.place(kit.props.seat, [0, st.root.y - 112, st.root.z + 15], 0, [.8, .7, .8]); }
-      if (st.kind == 'seat') { kit.place(kit.props.seat, [0, st.root.y - 105, st.root.z + 90], 0, [1, 1, .9]); kit.place(roll, [0, st.root.y + 92, st.root.z + 285]); }
+      const { padOf, tube, basis } = kit, legsOf = (y, z) => { tube('post', [0, y, z], [0, 12, z], 30); tube('foot1', [-200, 14, z - 150], [200, 14, z - 150], 14); tube('rail', [0, 14, z - 150], [0, 14, z + 40], 14); };
+      const seat = (y, z, w, l) => { basis(padOf('seatU' + w, w, 80, l), [0, y, z], [1, 0, 0], [0, 1, 0], [0, 0, 1]); legsOf(y - 44, z); };
+      if (st.kind == 'bench') { // спинка лежит на лопатках и мышцах спины, а не внутри них
+        const b = A.fit.pad('bench', padOf('benchU', 280, 80, 860), c => ({ o: c.W([0, 1240, -90]), n: c.dir([0, 0, 1]), u: c.dir([0, 1, 0]), hu: 430, hv: 140, segs: [0, 1, 2, 3], tilt: .12 }), { still: S.mode == 'ex' }), y = st.root.y - 132; seat(y, st.root.z + 40, 330, 300); const q = sub(b.p, mul(b.n, b.t + 4)); tube('strut', add(q, mul(b.u, 190)), [0, 14, add(q, mul(b.u, 190))[2]], 24); tube('strut2', [0, 14, add(q, mul(b.u, 190))[2]], [0, 14, st.root.z - 110], 14);
+      }
+      if (st.kind == 'seat') { seat(st.root.y - 110, st.root.z + 90, 400, 380); kit.place(roll, [0, st.root.y + 98, st.root.z + 285]); for (const x of [-242, 242]) tube('arm' + x, [x, st.root.y + 98, st.root.z + 285], [x, st.root.y - 110, st.root.z + 285], 11); tube('axle', [-242, st.root.y - 158, st.root.z + 285], [242, st.root.y - 158, st.root.z + 285], 11); }
       for (const h of halves) {
         h.db.visible = e.eq == 'db'; h.bar.visible = e.eq == 'bar' || e.eq == 'barUp'; h.cab.visible = e.eq == 'cable' || e.eq == 'barUp';
         if (h.db.visible) { h.db.position.set(...gp); h.db.quaternion.setFromUnitVectors(Y, V(ga)); h.db.scale.setScalar(free ? .75 + S.F.kg / 60 : 1); }
