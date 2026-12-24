@@ -21,12 +21,12 @@
       h.cab = cyl(4, 1, chrome); h.cuff = cyl(1, 46, steel, 1.05); h.db.name = 'db'; h.cab.name = 'cab'; h.cuff.name = 'cuff'; h.arm.name = h.fore.name = 'рука'; g.add(h.cab, h.cuff);
     }
     const { bar, disc } = kit, { roll } = kit.props, REST = { hf: 0, ab: 0, hr: 0, kf: 0, df: 0, inv: 0, toe: 0 };
-    const mirror = p => [-p[0], p[1], p[2]], place3 = (o, p, rx = 0) => kit.place(o, p, rx, null), XA = [1, 0, 0]; A.ghostGeo = ['Gc', 'Gp'];
+    const mirror = p => [-p[0], p[1], p[2]], place3 = (o, p, rx = 0) => kit.place(o, p, rx, null), XA = [1, 0, 0]; A.skinSeg = h => { const x = A.XX[h] || A.XX[0], g = halves[h]; return [x[0], g.arm.X, g.fore.X, x[1], x[3], x[4], x[5]]; }; // кости, за которыми идёт кожа
   // руки силуэта: двухзвенная цепь плечо — локоть — кисть
   const la = len(sub(J.EL, J.GH)), lf = len(sub(J.GR, J.EL));
   function reach(h, target, pole) { // всё в системе таза, правая половина
     const s = J.GH; let d = sub(target, s), l = clamp(len(d), 80, (la + lf) * .995); d = norm(d); const a = (la * la - lf * lf + l * l) / (2 * l), b = Math.sqrt(Math.max(0, la * la - a * a)), n = norm(sub(pole, mul(d, dot(pole, d)))), e = add(s, add(mul(d, a), mul(n, b))), t = add(s, mul(d, l));
-    const put = (m, p0, p1, q0, q1) => { const q = new T3.Quaternion().setFromUnitVectors(V(norm(sub(p1, p0))), V(norm(sub(q1, q0)))), o = V(p0).applyQuaternion(q); m.matrix.compose(V(q0).sub(o), q, ONE); m.matrixWorldNeedsUpdate = true; };
+    const put = (m, p0, p1, q0, q1) => { const q = new T3.Quaternion().setFromUnitVectors(V(norm(sub(p1, p0))), V(norm(sub(q1, q0)))), o = V(p0).applyQuaternion(q); m.matrix.compose(V(q0).sub(o), q, ONE); m.X = { q: q.toArray(), t: V(q0).sub(o).toArray() }; m.matrixWorldNeedsUpdate = true; };
     put(h.arm, J.GH, J.EL, s, e); put(h.fore, J.EL, J.GR, e, t); return t;
   }
     // ---------- снаряды: всё, что касается тела, ложится на поверхность мышц (fit.js)

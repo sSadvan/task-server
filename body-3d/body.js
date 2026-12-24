@@ -18,6 +18,8 @@ const SZ = curve([[760, 1], [860, 1.02], [960, 1.01], [1090, .87], [1200, .86], 
 const ZC = curve([[800, 48.4], [900, 48.4], [1090, 40], [1272, 34], [1400, 22], [1500, 22], [1600, 50], [1710, 50]]);
 const DY = curve([[860, 0], [960, -8], [1010, -11], [1100, -4], [1180, 0], [1540, 0], [1710, -8]]); // крылья таза ниже, поясница длиннее
 const trunk = p => { const y = p[1], c = ZC(y), back = p[2] < c ? 1 + .14 * sst(y, 770, 850) * (1 - sst(y, 930, 1010)) : 1; return [p[0] * SX(y), y + DY(y), c + (p[2] - c) * SZ(y) * back]; };
+// мягкий контур груди на силуэте кожи, без подробностей
+const bust = p => { const x = (p[0] + 66) / 46, y = (p[1] - 1262) / (p[1] < 1262 ? 40 : 74), k = p[2] < 60 ? 0 : Math.exp(-(x * x + y * y)); return k < .01 ? p : [p[0], p[1] - 6 * k, p[2] + 34 * k * sst(p[2], 60, 110)]; };
 // сегмент: ось a–b переходит в a2–b2, толщина вокруг оси меняется от k0 до k1
 function limb(a, b, a2, b2, k0, k1) {
   const u = norm(sub(b, a)), l = Math.hypot(...sub(b, a)), u2 = norm(sub(b2, a2)), s = Math.hypot(...sub(b2, a2)) / l, q = qfromto(u, u2);
@@ -35,9 +37,9 @@ function maps(J0) { // J0 — суставы обеих моделей вмес�
   return o;
 }
 // части корпуса по порядку весов
-const SEG = { upper: m => [m.trunk, m.trunk, m.trunk, m.hum, m.fore, m.fore, m.hand], lower: m => [m.trunk, m.thigh, m.thigh, m.shank, m.foot, m.foot] };
+const SEG = { upper: m => [m.trunk, m.trunk, m.trunk, m.hum, m.fore, m.fore, m.hand], lower: m => [m.trunk, m.thigh, m.thigh, m.shank, m.foot, m.foot], skin: m => [p => bust(m.trunk(p)), m.hum, m.arm, m.thigh, m.shank, m.foot, m.foot] };
 const AT = { // к чему прикреплена каждая точка каркаса
-  upper: { SC: 0, AC: 0, IA: 0, TS: 0, SA: 0, GH: 3, EL: 3, RH: 4, UH: 5, WR: 5, GR: 6 }, lower: { HJ: 1, KN: 1, AP: 1, PC: 1, TT: 3, AN: 3, MT: 4, HE: 4, BA: 4 }
+  upper: { SC: 0, AC: 0, IA: 0, TS: 0, SA: 0, GH: 3, EL: 3, RH: 4, UH: 5, WR: 5, GR: 6 }, lower: { HJ: 1, KN: 1, AP: 1, PC: 1, TT: 3, AN: 3, MT: 4, HE: 4, BA: 4 }, skin: {}
 };
 const BONE = { upper: { T: 0, Tc: 0, Tk: 0, C: 1, S: 2, H: 3, U: 4, R: 5, W: 6 }, lower: { P: 0, Pc: 0, F: 1, K: 2, T: 3, A: 4, D: 5, Gp: 0, Gc: 0, Ga: 'hum', Gf: 'arm' } };
 
@@ -62,7 +64,7 @@ root.Kin.Female = function (name, M) {
     }
     return [O, Q];
   }
-  const o = { ...M, base: J0, joints: J, strands: M.strands.map(s => ({ ...s, p: s.p.map((p, i) => point(p, s.w[i])) })) };
+  const o = { ...M, base: J0, joints: J, strands: (M.strands || []).map(s => ({ ...s, p: s.p.map((p, i) => point(p, s.w[i])) })) };
   if (M.ell) { const [y, z, a, b, c, t] = M.ell; o.ell = [y + DY(y), ZC(y) + (z - ZC(y)) * SZ(y), a * SX(y), b, c * SZ(y), t]; }
   o.rom = ROM[name]; o.str = name == 'upper' ? .62 : .7; o.bw = .78; // сила и вес тела относительно мужских
   return { M: o, put: (i, p) => seg[i](p), bone: (n, P, N) => warp(P, N, BONE[name][n], 0), flesh: (P, N, w, n) => warp(P, N, w, n) };
