@@ -245,7 +245,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   let fly = null, vw, fd = 24; const HI = Math.tan(15 * Kin.D) * 2;
   const stNow = () => S.mode == 'ex' && A.path ? poseAt(S.p) : A.freeState(S.F);
   function aim(az = 0) { // вписывает нужную часть тела между верхом сцены и нижней панелью
-    const H = R.domElement.clientHeight || 700, top = small.matches ? 14 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 10 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
+    const H = R.domElement.clientHeight || 700, top = small.matches ? 14 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 52 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
     if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, small.matches ? 43 : 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? sh(fd) : .3), c[2]); }
     let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[6], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
       if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|front|hands|hip)$/.test(eq) ? small.matches ? 380 : 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
@@ -541,9 +541,9 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     track(); if (press1) nudge(press1, dt * 4); fence(); ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
     const was = idAt; if (small.matches && scrollY > el.clientHeight - 60) { idAt = t; return; } pack(); scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
   }
-  // телефон: на сцене остаются «играть» и выбор упражнения, остальное переезжает в лист под сценой
+  // телефон: на сцене остаются ползунок движения, «играть» и выбор упражнения, остальное переезжает в лист под сценой
   function dock() {
-    const s = small.matches; if (s) { $('go').after($('pickr')); $('s0').append($('phase'), $('scrub'), $('spd'), $('pump')); $('s1').append($('color'), $('layer'), $('mass')); $('s2').append($('viewbar'), $('pad')); }
+    const s = small.matches; if (s) { $('go').before($('scrub')); $('go').after($('pickr')); $('s0').append($('phase'), $('spd'), $('pump')); $('s1').append($('color'), $('layer'), $('mass')); $('s2').append($('viewbar'), $('pad')); }
     else { $('ex').prepend($('pickr')); $('go').after($('phase'), $('scrub'), $('spd')); $('opts').prepend($('color'), $('layer'), $('mass'), $('pump')); $('dock').before($('viewbar'), $('pad')); }
     R.domElement.style.touchAction = s ? 'pan-y' : 'none'; // вбок — вращение, по вертикали — прокрутка к настройкам
   }

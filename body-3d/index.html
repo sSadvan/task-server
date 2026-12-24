@@ -79,7 +79,7 @@ details p{margin:0 0 10px}a{color:inherit}
 [hidden]{display:none!important}
 @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 330px}.seg button{padding:0 9px}}
 #grip,#more,#toEx,.ph{display:none}
-/* телефон: сцена во весь экран, внизу «играть» и выбор упражнения; остальное — в листе, который выезжает поверх сцены при прокрутке */
+/* телефон: сцена во весь экран, внизу ползунок движения, «играть» и выбор упражнения; остальное — в листе, который выезжает поверх сцены при прокрутке */
 @media(max-width:820px),(max-height:500px) and (pointer:coarse){html,body{height:auto}html{overscroll-behavior-y:none}main{display:block;height:auto}
  #stage{height:100vh;height:100svh;position:sticky;top:0;z-index:1;touch-action:pan-y}
  h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -87,12 +87,12 @@ details p{margin:0 0 10px}a{color:inherit}
  #grip{order:-2;display:block;height:46px;margin:0 -16px;padding-top:15px;font-size:13px;line-height:1;font-weight:600;color:var(--mute);position:relative;touch-action:pan-y}#grip i{position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--mute);opacity:.55}
  #card{order:-1;margin:0 -16px 14px;padding-inline:16px}
  #dock{left:10px;right:10px;bottom:48px;gap:6px}#opts{display:none}
- #play{gap:8px;padding:5px;touch-action:pan-y}#go{width:48px;height:48px}#play #pickr{flex:1;display:block;margin:0}#play #prev,#play #next{display:none}#play select{height:48px;margin:0;border:0;background:#ffffff1f;color:#fff;font-size:16px;color-scheme:dark}#play select option,#play select optgroup{background:#0f3b3c;color:#fff}
+ #play{flex-wrap:wrap;gap:2px 8px;padding:5px;touch-action:pan-y}#play #scrub{flex:0 0 100%;height:40px;padding:0 8px;touch-action:none}#go{width:48px;height:48px}#play #pickr{flex:1;display:block;margin:0}#play #prev,#play #next{display:none}#play select{height:48px;margin:0;border:0;background:#ffffff1f;color:#fff;font-size:16px;color-scheme:dark}#play select option,#play select optgroup{background:#0f3b3c;color:#fff}
  #toEx:not([hidden]){display:block;min-height:48px;border-radius:12px;background:#062021e6;color:#fff;font-weight:600}
  #labels button{font-size:13px;padding:3px 6px}#pump,#pumpR button,#pumpT{min-height:44px;padding:0 11px;font-size:13px}
  #nearH span{display:none}#nearH .ph{display:inline}
  #more{display:block}#more p{margin:16px 0 6px;font-size:14px;color:var(--mute)}#more>div{display:grid;gap:8px}
- #s0{grid-template-columns:auto 1fr auto;align-items:center}#more #phase{width:7.6em}#more #spd,#more #pad button{background:var(--soft);border-radius:9px}#more #pump{grid-column:1/-1;min-height:48px;font-size:16px}
+ #s0{grid-template-columns:1fr auto;align-items:center}#more #phase{width:auto}#more #spd,#more #pad button{background:var(--soft);border-radius:9px}#more #pump{grid-column:1/-1;min-height:48px;font-size:16px}
  #more .seg{background:var(--soft)}#more .seg button{flex:1 1 auto;min-height:44px;padding:0 6px;color:var(--mute)}#more .seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}#more #mass{max-width:none;height:46px;background:var(--soft)}
  #more #viewbar{position:static;display:grid;gap:8px}#more #views button{padding:0 2px;font-size:13px}#more #pad{position:static;transform:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0;background:none}#more #pad button{width:auto;height:44px}}
 #tech ol{margin:8px 0 0;padding-left:22px}#tech li{margin:0 0 6px;font-size:15px;line-height:1.45}
