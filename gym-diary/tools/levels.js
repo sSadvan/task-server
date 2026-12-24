@@ -1,0 +1,5 @@
+// Собирает ../levels.js: наибольший уровень работы каждой мышцы в каждом упражнении «Тела в движении» (body-3d/*/data.js).
+const vm = require('vm'), fs = require('fs'), path = require('path'), c = {}; c.window = c; vm.createContext(c);
+for (const p of ['upper', 'lower']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../body-3d', p, 'data.js'), 'utf8'), c);
+const out = {}; for (const p of ['upper', 'lower']) for (const e of c.DATA[p].EX) { if (!e.g) continue; const a = {}; for (const src of [e.a, e.o2]) for (const k in src || {}) { if (!c.DATA[p].INFO[k]) continue; const m = p == 'lower' && k != 'erec' ? 'l.' + k : 'u.' + k, v = Math.max(...[].concat(src[k])); if (v >= .15) a[m] = Math.max(a[m] || 0, v); } out[p[0] + '.' + e.id] = [e.n, e.g, a]; }
+fs.writeFileSync(path.join(__dirname, '../levels.js'), '// Собрано tools/levels.js из body-3d: упражнение → [название, раздел, наибольший уровень работы мышц 0…1]\nwindow.LEVELS={\n' + Object.entries(out).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '\n};\n');

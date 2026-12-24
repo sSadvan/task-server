@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дневник нагрузки</title>
+<meta name="claude:search" content="Дневник силовых тренировок с 3D-телом. Сфотографируйте страницу тетради или впишите упражнения, подходы и повторы руками: мышцы на модели краснеют по нагрузке за день или неделю, синим отмечены те, что почти не работали. Динамика по неделям, прогресс весов, подсказка, на что сделать акцент в следующий раз. Журнал тренировок, gym log, workout tracker, muscle heat map, training volume.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b2324);--ink:light-dark(#11201f,#eef4f2);--mute:light-dark(#566766,#9db3b0);--line:light-dark(#dbe3e1,#1f4142);--soft:light-dark(#eef3f1,#123233);--red:light-dark(#d62a17,#ff5a43);--blue:light-dark(#2563a8,#7db4ee);--fill:#d62a17;--nav:62px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Onest,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}[hidden]{display:none!important}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+main{height:calc(100% - var(--nav));overflow-y:auto;overscroll-behavior:contain}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#stage{position:relative;height:min(64vh,620px);min-height:400px;background:radial-gradient(ellipse 70% 62% at 50% 42%,#256769,#114143 52%,#07211f);color:#fff;overflow:hidden}
+#stage canvas{position:absolute;inset:0;display:block;touch-action:pan-y}
+#stage svg.ln{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.ln path{stroke:#ffffff8c;fill:none}.ln circle{fill:#fff}
+.tags button{position:absolute;left:0;top:0;min-height:38px;padding:3px 9px 4px;border-radius:8px;background:#062021e0;font-size:13px;line-height:1.15;text-align:left;white-space:nowrap;border-left:4px solid #8aa5a2}
+.tags b{display:block;font-size:15px;font-weight:800;font-variant-numeric:tabular-nums}.tags .hi{border-color:#ff5a43}.tags .lo{border-color:#6fb0f5}
+#top{position:absolute;left:10px;right:10px;top:10px;display:flex;gap:8px;justify-content:space-between;pointer-events:none}#top>*{pointer-events:auto}
+.seg{display:flex;gap:2px;padding:3px;border-radius:11px;background:#062021d0}.seg button{min-height:40px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;color:#cfe0dd;white-space:nowrap}.seg [aria-pressed=true]{background:#fff;color:#0b2324}
+.when{display:flex;align-items:center;border-radius:11px;background:#062021d0}.when button{width:44px;height:46px;font-size:24px;line-height:1}.when button:disabled{opacity:.3}.when span{font-size:14px;font-weight:600;text-align:center;white-space:nowrap}
+#bot{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;justify-content:space-between;align-items:center}
+#bot .seg button{padding:0 10px}
+#key{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;display:flex;gap:12px;padding:3px 10px;border-radius:8px;background:#062021b8;white-space:nowrap;font-size:13px;color:#cfe0dd;pointer-events:none}#key span{display:flex;align-items:center;gap:6px}#key i{width:12px;height:12px;border-radius:3px;background:#3f7ac0}#key i.g{width:54px;background:linear-gradient(90deg,#8a7468,#c0523a,#d81a0a)}
+#wait{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#cfe0dd;pointer-events:none}#wait progress{width:180px;margin:10px auto 0;accent-color:#ff5a43}
+#stage.sm{height:44vh;min-height:300px}#stage.full{position:fixed;inset:0;height:100%;z-index:20}
+#panel{padding:20px 16px 32px;max-width:760px;margin:0 auto}
+h2{font-size:25px;line-height:1.15;font-weight:800;letter-spacing:-.01em}h3{font-size:18px;line-height:1.25;font-weight:800;margin:30px 0 10px}
+.sub{color:var(--mute);margin-top:8px}.note{font-size:14px;line-height:1.45;color:var(--mute);margin-top:8px}
+.bars{margin-top:16px}.bars li{border-top:1px solid var(--line)}
+.bars li>button{display:grid;grid-template-columns:1fr auto;gap:3px 12px;width:100%;min-height:54px;padding:8px 0 10px;text-align:left}.bars em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}.bars em small{font-weight:500;color:var(--mute);font-size:14px;margin-right:8px}
+.bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;border-radius:4px;background:var(--red)}.lo .bar i{background:var(--blue)}.lo strong::after{content:' мало';font-weight:500;font-size:14px;color:var(--blue)}
+.bars strong{font-weight:600}.why{padding:0 0 12px;font-size:15px;color:var(--mute)}.why div{display:flex;justify-content:space-between;gap:12px}
+.next{margin:28px -16px 0;padding:20px 16px 22px;background:var(--ink);color:var(--bg)}.next h3{margin:0;font-size:21px}.next li{margin-top:14px}.next li b{font-weight:800}.next li p{font-size:15px;opacity:.82}.next>p{margin-top:8px;font-size:15px;opacity:.82}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}.week button{display:grid;gap:2px;justify-items:center;padding:8px 0 7px;border-radius:9px;background:var(--soft);font-size:14px;line-height:1.2}.week b{font-size:17px}.week .on{background:var(--fill);color:#fff}.week :disabled{opacity:.6;cursor:default}.week small{font-size:13px}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.btn{min-height:46px;padding:0 16px;border-radius:10px;background:var(--soft);font-weight:600;font-size:15px}.btn.go{background:var(--fill);color:#fff}.btn.big{width:100%;min-height:54px;font-size:17px}
+details{margin-top:28px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--ink);font-weight:600}details p{margin:0 0 10px}a{color:inherit}
+/* динамика */
+.heat{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;margin-top:14px;font-size:14px}.heat th{font-weight:500;text-align:left;line-height:1.15;padding:0 4px 0 0}.heat thead th,.heat tfoot td{text-align:center;padding:0;vertical-align:bottom;font-size:13px;color:var(--mute)}.heat th:first-child{width:27%}
+.heat td{height:34px;text-align:center;border-radius:5px;font-variant-numeric:tabular-nums;font-weight:600;padding:0}.heat thead button{width:100%;min-height:44px;font-size:13px;line-height:1.2;color:var(--ink);font-weight:600;border-radius:6px}.heat thead [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.col{height:74px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:14px;font-weight:600;color:var(--ink)}.col i{width:22px;max-width:80%;border-radius:4px 4px 0 0;background:var(--ink)}.col i.now{background:var(--red)}
+.chg li,.prog li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}.chg b{font-variant-numeric:tabular-nums}.up{color:var(--red)}.dn{color:var(--blue)}.prog small{color:var(--mute);font-size:14px}.prog svg{width:92px;height:34px;grid-row:1/3;grid-column:2;overflow:visible}
+/* журнал */
+.log>li{border-top:1px solid var(--line);padding:16px 0}.log h4{margin:0;font-size:18px;font-weight:800}.log .ex{display:flex;justify-content:space-between;gap:14px;font-size:15px;margin-top:5px}.log .ex span:last-child{color:var(--mute);text-align:right;font-variant-numeric:tabular-nums}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+nav{position:fixed;left:0;right:0;bottom:0;height:var(--nav);display:grid;grid-template-columns:1fr 1fr 1fr 1.35fr;gap:4px;padding:7px 10px;background:var(--bg);border-top:1px solid var(--line);z-index:5}nav button{border-radius:10px;font-size:14px;font-weight:600;color:var(--mute)}nav [aria-pressed=true]{background:var(--soft);color:var(--ink)}nav #add{background:var(--fill);color:#fff;font-size:15px}
+/* окна */
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:100%;background:var(--bg);color:var(--ink);border-radius:18px 18px 0 0;overflow:hidden}dialog::backdrop{background:#04141499}dialog.tall{height:100%;border-radius:0}
+dialog>div{display:flex;flex-direction:column;height:100%;max-height:100vh;max-height:100dvh}.dh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line)}.dh h2{font-size:20px}.x{width:44px;height:44px;border-radius:10px;font-size:26px;line-height:1;flex:none}
+.db{flex:1;overflow-y:auto;padding:16px 16px 26px;overscroll-behavior:contain}.df{padding:10px 16px 12px;border-top:1px solid var(--line);display:flex;gap:8px}.df .go{flex:1}
+input[type=text],input[type=search],input[type=date],input[type=number],input[inputmode]{width:100%;min-height:46px;border-radius:9px;border:1px solid var(--line);background:var(--soft);padding:0 10px;font-size:16px}
+.fld{display:grid;gap:5px;font-size:14px;color:var(--mute)}.fld input{color:var(--ink)}
+.card{margin-top:14px;padding:12px;border-radius:14px;border:1px solid var(--line)}.card.q{border:2px solid var(--blue)}.card .nm{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;text-align:left;font-weight:700;font-size:17px;line-height:1.25}.card .nm svg,.del svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.65}
+.raw{font-size:14px;color:var(--mute);margin:0 0 6px}.raw b{color:var(--blue);font-weight:600}
+.rows{display:grid;grid-template-columns:122px 1fr 1fr 44px;gap:6px;align-items:center}.rows small{font-size:13px;color:var(--mute);text-align:center}.rows input{text-align:center;padding:0 4px}.stp{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;background:var(--soft);border-radius:9px;border:1px solid var(--line);height:46px}.stp button{height:44px;font-size:22px;line-height:1}.stp output{text-align:center;font-weight:800;font-size:17px}.warm .stp,.warm input{opacity:.5}
+.links{display:flex;gap:4px 18px;flex-wrap:wrap}.links button{min-height:44px;font-size:14px;font-weight:600;color:var(--mute)}
+.ph{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px}.ph img{height:112px;border-radius:9px;cursor:zoom-in}.ph img.z{height:auto;width:100%;flex:none;cursor:zoom-out}
+.read{text-align:center;padding:26px 0}.read img{max-height:38vh;max-width:100%;border-radius:10px}.read p{margin-top:14px}.spin{width:34px;height:34px;margin:18px auto 0;border-radius:50%;border:4px solid var(--line);border-top-color:var(--red);animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.cats{display:flex;gap:6px;overflow-x:auto;margin:10px -16px;padding:0 16px 4px}.cats button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--soft);font-size:14px;font-weight:600}.cats [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.pick li{border-top:1px solid var(--line)}.pick button{display:block;width:100%;min-height:52px;padding:7px 0;text-align:left;font-weight:600}.pick small{display:block;font-weight:400;font-size:14px;color:var(--mute);line-height:1.3}
+.grp{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.grp button{min-height:44px;padding:0 12px;border-radius:10px;background:var(--soft);font-size:15px}.grp [data-v="1"]{background:var(--fill);color:#fff}.grp [data-v="0.5"]{background:color-mix(in srgb,var(--fill) 34%,var(--soft))}
+.warnb{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}.warnb .seg,.set .seg{background:var(--bg);margin-top:8px}.warnb .seg button,.set .seg button{flex:1;color:var(--mute);min-height:44px;padding:0 8px}.warnb .seg [aria-pressed=true],.set .seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}.set .seg{background:var(--soft)}.set>div{margin-bottom:22px}.set b{display:block}
+#bar{position:fixed;left:12px;right:12px;bottom:calc(var(--nav) + 10px);max-width:520px;margin:auto;padding:10px 12px 10px 16px;border-radius:12px;background:var(--ink);color:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;z-index:30;line-height:1.35}#bar button{min-height:44px;font-weight:800;flex:none;padding:0 6px}
+@media(min-width:900px){#stage.sm{height:100%}main{display:grid;grid-template-columns:minmax(0,1fr) 460px;height:100%;overflow:hidden}#stage{height:100%;max-height:none}#stage.full{height:100%}#panel{overflow-y:auto;height:calc(100% - var(--nav));width:100%;padding:22px 24px 40px}.next{margin-inline:-24px;padding-inline:24px}nav{left:auto;width:460px}h1{position:absolute;left:22px;bottom:78px;top:auto;width:auto;height:auto;clip-path:none;font-size:0}dialog{margin:auto;border-radius:18px;max-height:92%}dialog.tall{height:92%;border-radius:18px}#bar{left:auto;right:24px;width:412px}}
+@media(max-width:899px){#stage.off{display:none}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:4s}}
+</style>
+</head>
+<body>
+<main id="main">
+ <section id="stage" aria-label="Тело с нагрузкой мышц">
+  <h1>Дневник нагрузки</h1>
+  <svg class="ln" aria-hidden="true"></svg><div class="tags"></div>
+  <div id="wait"><div><span id="waitT">Загружаю тело: около 3 МБ</span><br><progress id="waitP" max="1" value="0" aria-label="Загрузка"></progress></div></div>
+  <div id="top"><div class="seg" id="mode" role="group" aria-label="Период"><button data-v="day">День</button><button data-v="week">Неделя</button></div><div class="when"><button id="prev" aria-label="Раньше">‹</button><span id="when"></span><button id="next" aria-label="Позже">›</button></div></div>
+  <div id="key"><span><i class="g"></i>нагрузка</span><span id="keyLo"><i></i>почти не работали</span></div>
+  <div id="bot"><div class="seg" id="views" role="group" aria-label="Ракурс"><button data-v="front">Спереди</button><button data-v="back">Сзади</button><button data-v="side">Сбоку</button></div><div class="seg"><button id="fullB">Во весь экран</button></div></div>
+ </section>
+ <section id="panel" aria-live="off"><p class="sub">Открываю дневник…</p></section>
+</main>
+<nav id="nav" aria-label="Разделы"><button data-t="body">Тело</button><button data-t="dyn">Динамика</button><button data-t="log">Журнал</button><button id="add">+ Записать</button></nav>
+<div id="bar" role="status" hidden></div>
+<dialog id="dlg" aria-label="Окно"><div></div></dialog>
+<dialog id="dlg2" class="tall" aria-label="Выбор упражнения"><div></div></dialog>
+<input type="file" id="file" accept="image/*" multiple hidden>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="levels.js"></script>
+<script src="catalog.js"></script>
+<script src="body.js"></script>
+<script src="photo.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
