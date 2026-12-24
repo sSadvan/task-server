@@ -19,6 +19,11 @@ const qfromto = (a, b) => { const c = cross(a, b), w = 1 + dot(a, b); if (w < 1e
 const about = (q, p, p2) => ({ q, t: sub(p2 || p, qrot(q, p)) });
 const app = (X, v) => add(qrot(X.q, v), X.t);
 
+// Поясница: шесть суставов от T12/L1 до L5/S1. trunkU — где точка корпуса между рёбрами (0) и тазом (1); граница рёбер и гребня таза снята с атласа по кругу, угол 0 спереди, 180 сзади.
+const NSP = 6, RIBE = [[0, 1200], [15, 1178], [25, 1140], [35, 1105], [45, 1088], [60, 1076], [110, 1075], [128, 1088], [142, 1118], [158, 1140], [180, 1146]], CREST = [[0, 893], [20, 898], [38, 925], [55, 958], [75, 992], [95, 1004], [115, 996], [135, 980], [180, 955]];
+const tab = (T, a) => { let i = 0; while (i < T.length - 2 && a > T[i + 1][0]) i++; return lerp(T[i][1], T[i + 1][1], clamp((a - T[i][0]) / (T[i + 1][0] - T[i][0]), 0, 1)); };
+const trunkU = p => { if (p[1] > 1200) return 0; if (p[1] < 890) return 1; const a = Math.atan2(Math.abs(p[0]), p[2] - 35) / D, y0 = tab(RIBE, a), y1 = tab(CREST, a), u = clamp((y0 - p[1]) / (y0 - y1), 0, 1); return .4 * u + .6 * u * u * (3 - 2 * u); };
+
 function Rig(M) {
   const J = M.joints, REST = norm(sub(J.EL, J.GH));
   const E = M.ell, ca = Math.cos(E[5]), sa = Math.sin(E[5]);
@@ -73,7 +78,7 @@ function Rig(M) {
     // кисть в запястье: сначала отведение (к большому пальцу +), потом сгибание (к ладони +)
     const hLoc = about(qm(qax(WF, (P.wf || 0) * D), qax(WD, (P.wd || 0) * D)), J.WR);
     X[6] = { q: qm(X[5].q, hLoc.q), t: app(X[5], hLoc.t) };
-    X.scap = { ur: r.ur, ir, ti }; X.dir = dir;
+    X.scap = { ur: r.ur, ir, ti }; X.dir = dir; X.S = loins(P);
     // двойные кватернионы с непрерывным знаком вдоль цепи Т→К→Л→П→Л→Л→К
     const par = [0, 0, 1, 2, 3, 4, 5];
     for (let i = 0; i < 7; i++) {
@@ -87,16 +92,26 @@ function Rig(M) {
   const FA = norm(sub(J.WR, mul(add(J.RH, J.EL), .5))), WF = (() => { const a = norm(sub(J.GA, mul(FA, dot(J.GA, FA)))); return qrot(qax(a, .1), sub(J.GR, J.WR))[2] > J.GR[2] - J.WR[2] ? a : mul(a, -1); })();
   const WD = (() => { const a = norm(cross(FA, WF)); return qrot(qax(a, .1), FA)[0] < FA[0] ? a : mul(a, -1); })();
 
-  // точка мягкой ткани: смешивание двойных кватернионов
+  // Поясница относительно рёбер: S[0] — грудная клетка, S[1..5] — поясничные позвонки, S[6] — таз. fl — скручивание вперёд, sd — наклон в сторону этой руки, tw — поворот груди от этой руки, °
+  const I0 = { q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] };
+  function loins(P) {
+    const f = P.fl || 0, s = P.sd || 0, w = P.tw || 0; if (!f && !s && !w || !J.S0) return null; const S = [I0], q = qm(qax([1, 0, 0], -f / NSP * D), qm(qax([0, 0, 1], -s / NSP * D), qax([0, 1, 0], -w / NSP * D)));
+    for (let k = 1; k <= NSP; k++) { const a = S[k - 1], b = about(q, J['S' + (k - 1)]); S[k] = dual({ q: qm(a.q, b.q), t: app(a, b.t) }); } S.asym = !!(s || w); S.k = sst(Math.abs(f) + Math.abs(s) + Math.abs(w), 0, 14); return S;
+  }
+  function dual(x) { const t = x.t, d = qm([t[0], t[1], t[2], 0], x.q); x.d = [d[0] / 2, d[1] / 2, d[2] / 2, d[3] / 2]; return x; }
+  const joinP = (S, x) => S ? dual({ q: qm(S[NSP].q, x.q), t: app(S[NSP], x.t) }) : x; // то, что держится за таз
+  // точка мягкой ткани: смешивание двойных кватернионов; w[7] — место на пояснице
   const skin = (X, p, w) => skinQ(X, p, w)[0];
   function skinQ(X, p, w) {
     let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0, g = 0, h = 0;
-    for (let i = 0; i < 7; i++) { const k = w[i]; if (!k) continue; const q = X[i].q, u = X[i].d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; }
+    const S = X.S, ad = (k, x) => { const q = x.q, u = x.d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; };
+    for (let i = 0; i < 7; i++) { const k = w[i]; if (!k) continue; if (!i && S && w[7]) { const x = w[7] * NSP, j = Math.min(NSP - 1, x | 0); ad(k * (1 + j - x), S[j]); ad(k * (x - j), S[j + 1]); continue; } const q = X[i].q, u = X[i].d; a += k * q[0]; b += k * q[1]; c += k * q[2]; d += k * q[3]; e += k * u[0]; f += k * u[1]; g += k * u[2]; h += k * u[3]; }
     const n = 1 / Math.hypot(a, b, c, d); a *= n; b *= n; c *= n; d *= n; e *= n; f *= n; g *= n; h *= n;
     const r = qrot([a, b, c, d], p);
     return [[r[0] + 2 * (d * e - a * h + b * g - c * f), r[1] + 2 * (d * f - b * h + c * e - a * g), r[2] + 2 * (d * g - c * h + a * f - b * e)], [a, b, c, d]];
   }
-  const strands = M.strands, S0 = new Float64Array(strands.length);
+  const strands = M.strands; strands.forEach(s => s.p.forEach((p, i) => { s.w[i][7] = s.u ? s.u[i] : trunkU(p); }));
+  const S0 = new Float64Array(strands.length);
   // Натянутые волокна: ломаная между точками крепления, огибающая головку плеча и рёбра.
   const K = 12, WRAP = new Set(['trapU', 'trapM', 'trapL', 'deltA', 'deltM', 'deltP', 'supra', 'infra', 'tmin', 'tmaj', 'subsc', 'rhom', 'lev', 'serr', 'lat', 'pecC', 'pecS', 'pmin', 'corb']);
   const RIBS = new Set(['trapM', 'trapL', 'rhom', 'serr', 'lat', 'pecS', 'pecC', 'pmin']), HEAD = new Set(['deltA', 'deltM', 'deltP', 'supra', 'infra', 'tmin', 'tmaj', 'subsc', 'lat', 'pecC', 'pecS', 'corb']);
@@ -120,7 +135,10 @@ function Rig(M) {
         if (hh < o.h) { let nx = x / E[2] / E[2], nY = Y / E[3] / E[3], nZ = Z / E[4] / E[4]; const n = (o.h - hh) / Math.hypot(nx, nY, nZ); nx *= n; nY *= n; nZ *= n; Q[i] += nx; Q[i + 1] += ca * nY - sa * nZ; Q[i + 2] += sa * nY + ca * nZ; }
       }
     }
+    if (X.S) hug(j, X);
   }
+  // у согнутой поясницы нить не режет угол по прямой, а лежит на спине вместе с корпусом
+  function hug(j, X) { const s = strands[j]; for (let k = 1; k < K - 1; k++) { const w = s.w[k], m = X.S.k * w[0] * Math.min(1, w[7] * 2.6); if (!m) continue; const p = skin(X, s.p[k], w), i = k * 3; for (let a = 0; a < 3; a++) Q[i + a] += (p[a] - Q[i + a]) * m; } }
   const qlen = () => { let l = 0; for (let i = 3; i < K * 3; i += 3) l += Math.hypot(Q[i] - Q[i - 3], Q[i + 1] - Q[i - 2], Q[i + 2] - Q[i - 1]); return l; };
   function lengths(X, out) { out = out || new Float64Array(strands.length); const gh = app(X[2], J.GH); for (let j = 0; j < strands.length; j++) { taut(j, X, gh); out[j] = qlen(); } return out; }
   const LAYER = { subsc: 0, supra: 0, serr: 0, pmin: 1, corb: 1, infra: 1, tmin: 1, tmaj: 1, lev: 1, rhom: 2, brach: 1, triS: 1, triL: 2, bic: 2, lat: 3, pecC: 3, pecS: 3, deltA: 4, deltM: 4, deltP: 4, trapU: 5, trapM: 5, trapL: 5 };
@@ -168,7 +186,7 @@ function Rig(M) {
     const I = [0, 1, 2, 3, 4, 5, 6].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
     lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN, mid: ['rhom', 'trapM', 'trapL', 'lat'] }); offsets(I, tmp); shape.rest(tmp);
   }
-  return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about };
+  return { K, offsets, thick: (a, b) => shape.thick(a, b), under: () => shape.under(), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about, dual, joinP };
 }
-root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, qfromto, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
+root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, qfromto, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, trunkU, NSP, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
 })(typeof window == 'undefined' ? globalThis : window);

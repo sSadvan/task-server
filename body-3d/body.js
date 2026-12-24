@@ -43,17 +43,17 @@ function maps(J0) { // J0 — суставы обеих моделей вмес�
 // части корпуса по порядку весов
 const SEG = { upper: m => [m.trunk, m.trunk, m.trunk, m.hum, m.fore, m.fore, m.hand], lower: m => [m.trunk, m.thigh, m.thigh, m.shank, m.foot, m.foot], skin: (m, flat) => [flat ? m.trunk : p => bust(m.trunk(p)), m.hum, m.arm, m.thigh, m.shank, m.foot, m.foot] };
 const AT = { // к чему прикреплена каждая точка каркаса
-  upper: { SC: 0, AC: 0, IA: 0, TS: 0, SA: 0, GH: 3, EL: 3, RH: 4, UH: 5, WR: 5, GR: 6 }, lower: { HJ: 1, KN: 1, AP: 1, PC: 1, TT: 3, AN: 3, MT: 4, HE: 4, BA: 4 }, skin: {}
+  upper: { SC: 0, AC: 0, IA: 0, TS: 0, SA: 0, S0: 0, S1: 0, S2: 0, S3: 0, S4: 0, S5: 0, GH: 3, EL: 3, RH: 4, UH: 5, WR: 5, GR: 6 }, lower: { HJ: 1, KN: 1, AP: 1, PC: 1, TT: 3, AN: 3, MT: 4, HE: 4, BA: 4 }, skin: {}
 };
 const BONE = { upper: { T: 0, Tc: 0, Tk: 0, C: 1, S: 2, H: 3, U: 4, R: 5, W: 6 }, lower: { P: 0, Pc: 0, F: 1, K: 2, T: 3, A: 4, D: 5, Gp: 0, Gc: 0, Ga: 'hum', Gf: 'arm' } };
 
 // пределы длины мышц женского тела, мм; порядок как в модели; считаются по сетке поз
-const ROM = {"lower":[[145,228.6],[112.1,209.5],[90.2,155.1],[57.4,95.6],[560.4,650.1],[80.8,100],[331.7,514.6],[142.9,203.2],[337.7,564.2],[347.9,522.8],[457.3,577.9],[366.7,401.6],[305.7,351.2],[308.1,364.6],[179.5,302],[83.7,150.8],[71.8,138.5],[327.9,519.9],[336.7,597.5],[180.8,249],[192.6,298.9],[183.2,269],[307.3,348.5],[328.2,361.8],[339.3,379.8],[287.3,291.5],[286.1,288.5],[104.4,135.8],null,null,null],"upper":[[87.9,151.5],[84.3,181.7],[105.9,166.4],[91.3,146],[68.7,118.3],[100,152.7],[53,89],[78,121.2],[62.1,110.3],[82.2,193],[74.9,114],[22.8,123.6],[64.1,154.8],[56.2,157.3],[275.7,517.9],[86.7,157.8],[154.6,259.3],[106,201.5],[307.2,364.5],[115.9,129.1],[91.9,142.3],[258.6,313.3],[118.5,146.8],[93.3,139.1],[113.3,124.4],[134.3,148.8],[277.7,306.2],[348.2,387.4],[325.8,353.1],null,null,null]};
+const ROM = {"lower":[[145,228.6],[112.1,209.5],[90.2,155.1],[57.4,95.6],[560.4,650.1],[80.8,100],[331.7,514.6],[142.9,203.2],[337.7,564.2],[347.9,522.8],[457.3,577.9],[366.7,401.6],[305.7,351.2],[308.1,364.6],[179.5,302],[83.7,150.8],[71.8,138.5],[327.9,519.9],[336.7,597.5],[180.8,249],[192.6,298.9],[183.2,269],[307.3,348.5],[328.2,361.8],[339.3,379.8],[287.3,291.5],[286.1,288.5],[104.4,135.8],null,null,null],"upper":[[87.9,151.5],[84.3,181.7],[105.9,166.4],[91.3,146],[68.7,118.3],[100,152.7],[53,89],[78,121.2],[62.1,110.3],[82.2,193],[74.9,114],[22.8,123.6],[64.1,154.8],[56.2,157.3],[275.7,517.9],[86.7,157.8],[154.6,259.3],[106,201.5],[307.2,364.5],[115.9,129.1],[91.9,142.3],[258.6,313.3],[118.5,146.8],[93.3,139.1],[113.3,124.4],[134.3,148.8],[277.7,306.2],[348.2,387.4],[325.8,353.1],null,null,[63.9,109.4],null,null,[195.7,263.6],[129.4,192.4],[96.5,155.5]]};
 root.Kin.Female = function (name, M, flat) { // flat — силуэт без груди, чтобы знать её толщину
   const J0 = { ...M.joints }, m = maps(J0), seg = SEG[name](m, flat), at = AT[name], J = { ...M.joints };
   for (const k in at) J[k] = seg[at[k]](J0[k]); if (name == 'lower') { J.GH = m.hum(J0.GH); J.EL = m.hum(J0.EL); J.GR = m.hand(J0.GR); }
   const half = qax([0, 0, 1], -CARRY / 2 * D); if (J.EA) J.EA = qrot(half, J0.EA); if (J.GA) J.GA = qrot(m.qc, J0.GA);
-  const point = (p, w) => { let s = 0; for (const v of w) s += v; let x = 0, y = 0, z = 0; for (let i = 0; i < w.length; i++) if (w[i]) { const q = seg[i](p), k = w[i] / s; x += q[0] * k; y += q[1] * k; z += q[2] * k; } return [x, y, z]; };
+  const point = (p, w) => { let s = 0; for (let i = 0; i < seg.length; i++) s += w[i] || 0; let x = 0, y = 0, z = 0; for (let i = 0; i < seg.length; i++) if (w[i]) { const q = seg[i](p), k = w[i] / s; x += q[0] * k; y += q[1] * k; z += q[2] * k; } return [x, y, z]; };
   // точки и нормали поверхности; веса — либо сегмент целиком, либо таблица w по n на точку
   function warp(P, N, w, n, pre) { // pre(i) — своя правка точек отдельных мышц до перестройки
     const f = typeof w == 'number' ? seg[w] : typeof w == 'string' ? m[w] : null, W = f ? null : new Array(n), F = f || (name == 'lower' ? p => seat(p, point(p, W)) : p => point(p, W)), E = 2, p = [0, 0, 0];
@@ -68,7 +68,7 @@ root.Kin.Female = function (name, M, flat) { // flat — силуэт без г�
     }
     return [O, Q];
   }
-  const o = { ...M, base: J0, joints: J, strands: (M.strands || []).map(s => ({ ...s, p: s.p.map((p, i) => point(p, s.w[i])) })) };
+  const o = { ...M, base: J0, joints: J, strands: (M.strands || []).map(s => ({ ...s, u: name == 'upper' ? s.p.map(root.Kin.trunkU) : null, p: s.p.map((p, i) => point(p, s.w[i])) })) };
   if (M.ell) { const [y, z, a, b, c, t] = M.ell; o.ell = [y + DY(y), ZC(y) + (z - ZC(y)) * SZ(y), a * SX(y), b, c * SZ(y), t]; }
   o.rom = ROM[name]; o.str = name == 'upper' ? .62 : .7; o.bw = .78; // сила и вес тела относительно мужских
   return { M: o, put: (i, p) => seg[i](p), bone: (n, P, N) => warp(P, N, BONE[name][n], 0), flesh: (P, N, w, n, mb) => { const g = mb && M.muscles.map(m => /^gmax/.test(m.key)); return warp(P, N, w, n, g && (v => g[mb[v * 4 + 3]] && hem)); },

@@ -77,7 +77,7 @@ root.Kin.Shape = function (M, K, LAYER, skinQ, taut, Q, opt) {
     if (ready && opt.contacts !== false) resolve();
     for (let i = 0; i < NN; i++) for (let a = 0; a < 3; a++) out[i * 4 + a] = Yp[i * 3 + a] - B0[i * 3 + a];
     // мышцы спины не заходят за позвоночник на другую сторону
-    for (const k of opt.mid || []) { const [s0, n] = MU[IX[k]].strands; for (let i = s0 * K; i < (s0 + n) * K; i++) { const lim = Math.max(P0[i * 3], -9), x = B0[i * 3] + out[i * 4]; if (x > lim) out[i * 4] -= x - lim; } }
+    if (!X.S || !X.S.asym) for (const k of opt.mid || []) { const [s0, n] = MU[IX[k]].strands; for (let i = s0 * K; i < (s0 + n) * K; i++) { const lim = Math.max(P0[i * 3], -9), x = B0[i * 3] + out[i * 4]; if (x > lim) out[i * 4] -= x - lim; } }
     // широкие веерные мышцы (ягодичная): сдвиг меняется от нити к нити плавно, иначе веер рвётся у места прикрепления
     for (const [ka, kb, n] of opt.even || []) {
       const s0 = MU[IX[ka]].strands[0], s1 = MU[IX[kb]].strands[0] + MU[IX[kb]].strands[1] - 1;
@@ -92,6 +92,8 @@ root.Kin.Shape = function (M, K, LAYER, skinQ, taut, Q, opt) {
     const cnt = new Float32Array(NN); for (let v = 0; v < ma.length / 4; v++) { const k = Math.round(ma[v * 4 + 2] / 255 * (K - 1)), j = mb[v * 4 + 2] < 128 ? mb[v * 4] : mb[v * 4 + 1]; if (j < N) { const i = j * K + k; TH[i] += ma[v * 4 + 1] / 4; cnt[i]++; } }
     for (let i = 0; i < NN; i++) if (cnt[i]) TH[i] /= cnt[i];
   };
+  // какие более глубокие мышцы лежат прямо под каждой: когда они набухают, верхняя приподнимается вместе с ними
+  offsets.under = () => { const n = MU.map(() => new Map()); for (let c = 0; c < C.n; c++) { const a = S[(C.ni[c] / K) | 0].m, b = C.nb[c]; if (lay[b] < lay[a]) n[a].set(b, (n[a].get(b) || 0) + 1); } return n.map((m, a) => [...m].map(([b, k]) => [b, k / (MU[a].strands[1] * K)]).filter(([, f]) => f > .06)); };
   offsets.count = () => C.n;
   return offsets;
 };

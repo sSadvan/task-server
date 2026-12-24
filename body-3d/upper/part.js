@@ -1,14 +1,14 @@
 // Верх тела: рука, лопатка, снаряды, стойка ног под упражнение.
 (window.PARTS = window.PARTS || {}).upper = {
   title: 'Верх тела', first: 'lateral', limb: 'рукой', core: 'solid',
-  outer: ['trapU', 'trapM', 'trapL', 'deltA', 'deltM', 'deltP', 'lat', 'pecC', 'pecS', 'core', 'neck', 'brad', 'flex', 'ext', 'pron', 'hand'],
+  outer: ['trapU', 'trapM', 'trapL', 'deltA', 'deltM', 'deltP', 'lat', 'pecC', 'pecS', 'core', 'neck', 'brad', 'flex', 'ext', 'pron', 'hand', 'absU', 'absL', 'oblE'],
   bias: { trapU: 16, trapM: 16, trapL: 16, deltA: 6, deltM: 6, deltP: 6, lat: 13, infra: 3, tmaj: 3, tmin: 3, pecC: 6, pecS: 6, rhom: 3, serr: 6, core: 1, neck: 2, triL: 1, bic: 1, brad: 2, ext: 1 },
   bones: { mid: 'Tc', fixed: ['T', 'Tk'], move: [null, 'C', 'S', 'H', 'U', 'R', 'W'] },
   knobs: { kE: 'локоть', kW: 'кисть' }, end: 5, arm: 190,
   free: { el: 60, pl: 15, rot: 0, elb: 15, pro: 80, wf: 0, wd: 0, sh: 0, ret: 0, lean: 0, kg: 8, load: 'auto', dt: [-.3, .95, 0], dir: [0, 1, 0], fol: false, at: 'hand' },
   rest: { el: 12, pl: 0, rot: 0, elb: 8, pro: 70, wf: 0, wd: 0, sh: 0, ret: 0, lean: 0 },
   sliders: [['el', 'Подъём руки', 5, 170, '°', 'вниз', 'над головой'], ['pl', 'Направление руки', -90, 120, '°', 'назад', 'к груди'], ['rot', 'Вращение плеча', -80, 90, '°', 'внутрь', 'наружу'], ['elb', 'Сгиб локтя', 0, 140, '°', 'прямой', 'согнут'], ['pro', 'Поворот ладони', 0, 160, '°', 'вверх', 'вниз'], ['wf', 'Сгиб кисти', -60, 70, '°', 'назад', 'к ладони'], ['sh', 'Высота лопаток', -1, 1, '%', 'опущены', 'подняты'], ['ret', 'Сведение лопаток', -1, 1, '%', 'разведены', 'сведены'], ['lean', 'Наклон корпуса', -90, 90, '°', 'на спине', 'в наклоне'], ['kg', 'Нагрузка', 0, 40, ' кг', 'пусто', '40 кг']],
-  near: { sh: ['Плечо', 3, 'GH'], blade: ['Лопатка', 2, [-95, 1330, -60], 'back34'], chest: ['Грудь', 0, [-60, 1290, 110], 'front34'], el: ['Локоть', 3, 'EL'], fore: ['Предплечье', 4, [-235, 985, 30]], hand: ['Кисть', 6, 'GR'] },
+  near: { sh: ['Плечо', 3, 'GH'], blade: ['Лопатка', 2, [-95, 1330, -60], 'back34'], chest: ['Грудь', 0, [-60, 1290, 110], 'front34'], el: ['Локоть', 3, 'EL'], fore: ['Предплечье', 4, [-235, 985, 30]], hand: ['Кисть', 6, 'GR'], abs: ['Пресс', 0, [-30, 1075, 140], 'front34'] },
   loads: { auto: 'Туда, куда двигаю рукой', own: 'Своё: по стрелке', down: 'Держу гантель', front: 'Блок спереди, тяну на себя', up: 'Верхний блок, тяну вниз', back: 'Блок сзади, толкаю вперёд', inn: 'Блок с другой стороны, тяну наружу', out: 'Блок со своей стороны, тяну внутрь' },
   help: 'Тащите красные точки: за локоть поворачивается вся рука, за кисть она сгибается и тянется вслед. Усилие приложено к той точке, за которую тащите, жёлтая точка его поворачивает. Программа сама посчитает, какие мышцы правой руки его создают.',
   make(A, kit) {
@@ -25,6 +25,7 @@
       if (kind == 'dip') { const r = Kin.qrot(qax([1, 0, 0], L * D), sub(app(rig.solve(P)[6], J.GR), HP)); return { lean: L, y: 1330 - r[1], z: -r[2] }; }
       return { lean: L, y: TOP - 4 - 50 * s, z: 46 - 250 * s };
     }
+    A.gripFor = (P, lean, ax) => { const [pro, wf, wd] = grip(P, lean, ax, 0); return { pro, wf, wd }; }; const core = Moves(A, HP, TOP);
     const kindOf = L => L < -18 ? 'bench' : 'stand', kindEx = e => e.st || (e.lean < -18 ? 'bench' : 'stand');
     const EXTRA = { lean: 0, sh: 0, ret: 0, rot: 0 };
     // Хват: куда смотрит рукоять со стороны большого пальца (в мире). Поворот предплечья и запястье подбираются под неё, как у живого человека, держащего гриф.
@@ -38,6 +39,7 @@
     const KEYS = ['el', 'pl', 'rot', 'elb', 'pro', 'wf', 'wd', 'sh', 'ret'];
     const narrow = A.M.base ? A.M.base.GH[0] - J.GH[0] : 0; // хват уже на столько же, на сколько уже плечи
     function path(e) {
+      if (e.mv) return core(e, A.NS);
       const out = [], kind = kindEx(e); let g = null, tz = null;
       // упор лёжа: кисти и носки не двигаются, корпус прямой — отсюда наклон тела и место кистей
       const toe = (P, L) => { const q = qax([1, 0, 0], L * D), h = qrot(q, sub(app(rig.solve(P)[6], J.GR), HP)), t = qrot(q, sub([-95, 10, 120], HP)); return [120 + t[1] - h[1] - 46, t[2] - h[2]]; };
@@ -61,19 +63,35 @@
     const freeState = F => { const P = clean(F), kind = kindOf(F.lean); return { root: root(kind, F.lean, P), P: [P, P], kind }; };
     // ноги силуэта; считает решатель нижней части
     let legKey = '', legP = null;
-    function legs(st, low) {
-      const r = st.root, k = [st.kind, r.lean, r.y, r.z].map(v => v.toFixed ? v.toFixed(1) : v).join(); if (k == legKey) return legP; legKey = k; return legP = find(st, low, r); }
+    function legs(st, low) { lowRef = low;
+      const r = st.pel || st.root, k = [st.kind, r.lean, r.y, r.z, ...(st.lg ? st.lg.flatMap(Object.values) : [])].map(v => v.toFixed ? v.toFixed(1) : v).join(); if (k == legKey) return legP; legKey = k; return legP = find(st, low, r); }
     function find(st, low, r) { const R = { lean: r.lean, y: r.y, z: r.z };
-      if (st.kind == 'plank') { let a = -30, b = 40; const at = hf => Kin.app(low.rig.root(R), low.rig.app(low.rig.solve({ hf, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 })[5], low.J.BA))[1]; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) < 45) b = m; else a = m; } return { hf: a, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 }; }
+      if (st.kind == 'core' && st.how != 'toes') { const one = l => st.how == 'fk' ? l : low.rig.ik(R, l, { hf: clamp(r.lean + 60, 5, 110) * (r.lean > -20 ? .2 : 1), kf: r.lean > -20 ? 12 : 85 }), a = one(st.lg[0]); return st.two ? { ...a, two: one(st.lg[1]) } : a; }
+      if (st.kind == 'plank' || st.how == 'toes') { let a = -30, b = 40; const at = hf => Kin.app(low.rig.root(R), low.rig.app(low.rig.solve({ hf, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 })[5], low.J.BA))[1]; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; if (at(m) < 45) b = m; else a = m; } return { hf: a, ab: 3, hr: 0, kf: 2, df: 5, inv: 0, toe: 40 }; }
       if (st.kind == 'dip') return { hf: 4 + r.lean * .5, ab: 1, hr: 0, kf: 78, df: -20, inv: 0, toe: 0 };
       const f = st.kind == 'seat' ? { x: 185, z: 395, toe: 14 } : st.kind == 'bench' ? { x: 230, z: r.z + 330 + 90 * Math.sin(-r.lean * D), toe: 18 } : { x: 105, z: 121, toe: 9 };
       return low.rig.ik(R, f, st.kind == 'stand' ? { hf: r.lean + 10, kf: 15 } : { hf: st.kind == 'seat' ? 85 : 20, kf: 80 });
     }
-    const roll = kit.props.roll, un = (p, r) => qrot(qax([1, 0, 0], -r.lean * D), sub(p, [0, r.y, r.z])).map((v, i) => v + HP[i]);
+    const roll = kit.props.roll, un = (p, r) => { const X = kit.rootX(r); return qrot(Kin.qinv(X.q), sub(p, X.t)); };
     for (const h of halves) { h.grip = cyl(13, 116, chrome); h.grip.name = 'grip'; h.g.add(h.grip); }
     function tower(n, p, side) { // стойка блока: труба, основание, ролик
       const { tube, rollOf, axis } = kit, x = p[0] + side[0] * 90, z = p[2] + side[1] * 90, top = Math.max(1500, p[1] + 120); tube('tw' + n, [x, 0, z], [x, top, z], 32); tube('tb' + n, [x - 170, 16, z], [x + 170, 16, z], 18); tube('tc' + n, [x, 16, z - 170], [x, 16, z + 170], 18); tube('ta' + n, [x, p[1], z], p, 13); axis(rollOf('tp' + n, 36, 22, kit.chrome), p, side[0] ? [0, 0, 1] : [1, 0, 0]);
     }
+    // снаряды упражнений на пресс
+    const matM = new T3.MeshStandardMaterial({ color: 0x081c1e, roughness: .95 });
+    function coreGear(st, X, e) {
+      const { tube, padOf, rollOf, axis, place, basis } = kit, R = kit.rootX(st.root), G = [0, 1].map(h => { const g = rig.app(A.XX[h][6], J.GR); return app(R, [h ? -g[0] : g[0], g[1], g[2]]); }), mid = mul(add(G[0], G[1]), .5), thin = (k, a, b, r = 5) => tube(k, a, b, r);
+      if (e.gear == 'mat') place(padOf('mat', 620, 14, 1760, matM), [0, 7, -150]);
+      if (e.gear == 'hang') { const y = G[0][1]; tube('hb', [-640, y, 0], [640, y, 0], 15); for (const s of [-1, 1]) { tube('hp' + s, [s * 640, 0, -40], [s * 640, y + 40, -40], 26); tube('hq' + s, [s * 640, y, -40], [s * 640, y, 0], 15); tube('hf' + s, [s * 640, 18, -420], [s * 640, 18, 340], 24); } }
+      if (e.gear == 'wheel') { axis(rollOf('wheel', 92, 46, kit.steel), mid, [1, 0, 0]); axis(rollOf('wheelH', 52, 60, kit.chrome), mid, [1, 0, 0]); thin('axw', [-150, mid[1], mid[2]], [150, mid[1], mid[2]], 13); place(padOf('kmat', 520, 22, 560, matM), [0, 11, -210]); }
+      if (e.gear == 'ball') { let b = kit.props.ball; if (!b) { b = cyl(1, 1, new T3.MeshStandardMaterial({ color: 0x2c1512, roughness: .7 })); b.geometry = new T3.SphereGeometry(1.02, 40, 28); b.name = 'ball'; kit.props.ball = b; world.add(b); } place(b, mid); place(padOf('mat', 620, 14, 1760, matM), [0, 7, -150]); }
+      if (e.gear == 'rope') { const top = [0, 2080, 630], k = add(mid, mul(norm(sub(top, mid)), 190)); tower('a', top, [0, 1]); thin('rc', top, k, 4); for (const h of [0, 1]) thin('rr' + h, k, add(G[h], mul(norm(sub(G[h], k)), 40)), 10); place(padOf('kmat', 520, 22, 560, matM), [0, 11, -210]); }
+      if (e.gear == 'decline') { const a = 15 * D, u = [0, Math.sin(a), Math.cos(a)], n = [0, Math.cos(a), -Math.sin(a)], v = [1, 0, 0], q = A.fit.pad('dec', padOf('dec', 330, 80, 1180), c => ({ o: add([0, st.pel.y, st.pel.z], add(mul(n, -112), mul(u, -215))), n, u, hu: 590, hv: 165, segs: [0, 1, 2, 3, 7] }), { still: true }), at = k => add(sub(q.p, mul(q.n, q.t + 6)), mul(u, k)), c = at(430), b = at(-430);
+        tube('dl', b, c, 26); tube('d1', c, [0, 14, c[2]], 26); tube('d2', b, [0, 14, b[2]], 26); tube('d3', [0, 14, b[2] - 60], [0, 14, c[2] + 90], 20); for (const w of [c, b]) tube('d4' + (w == c), [-260, 14, w[2]], [260, 14, w[2]], 20);
+        const s = legWorld(st, 0); if (s) { const f = add(s.an, add(mul(s.up, 78), mul(s.fw, 78))); axis(rollOf('dr', 42, 420), f, [1, 0, 0]); axis(rollOf('dk', 50, 420), add(at(612), mul(n, -16)), [1, 0, 0]); for (const m of [-1, 1]) tube('dz' + m, [m * 214, f[1], f[2]], [m * 214, at(610)[1], at(610)[2]], 12); } }
+      if (e.gear == 'side') { const top = [-980, mid[1] + 6, mid[2]]; tower('a', [top[0], top[1], G[0][2]], [-1, 0]); thin('rc', [top[0], top[1], G[0][2]], [mid[0] - 40, mid[1], mid[2]], 4); axis(rollOf('hg', 15, 120, kit.chrome), mid, qrot(R.q, [0, 1, 0])); }
+    }
+    let lowRef = null; const legWorld = (st, h) => { if (!lowRef) return null; const P = legs(st, lowRef), x = lowRef.rig.solve(h && P.two || P), R = kit.rootX({ lean: st.pel.lean, y: st.pel.y, z: st.pel.z }), a = app(R, app(x[3], lowRef.J.AN)), k = app(R, app(x[3], lowRef.J.KN)); return { an: a, up: norm(sub(k, a)), fw: qrot(R.q, qrot(x[3].q, [0, 0, 1])) }; };
     function gear(st, X, fx) {
       const free = S.mode == 'free', e = free ? { eq: S.F.kg ? S.F.load == 'down' ? 'db' : 'cable' : null } : A.E, gp = rig.app(X[6], J.GR), ga = qrot(X[6].q, J.GA), W = p => app(kit.rootX(st.root), p), ln = st.root.lean * D;
       const { padOf, tube, basis } = kit, legsOf = (y, z) => { tube('post', [0, y, z], [0, 12, z], 30); tube('foot1', [-200, 14, z - 150], [200, 14, z - 150], 14); tube('rail', [0, 14, z - 150], [0, 14, z + 40], 14); };
@@ -90,12 +108,14 @@
       if (st.kind == 'dip' && !free) for (const m of [1, -1]) { const g = side(m), x = g[0], n = m > 0 ? 'a' : 'b'; tube('dp' + n, [x, g[1], g[2] - 330], [x, g[1], g[2] + 330], 17); for (const z of [-300, 300]) tube('dq' + n + z, [x + Math.sign(x) * 60, 0, g[2] + z], [x, g[1], g[2] + z], 20); tube('dr' + n, [x + Math.sign(x) * 60, 16, g[2] - 420], [x + Math.sign(x) * 60, 16, g[2] + 420], 20); }
       if (e.handles && !free) for (const m of [1, -1]) { const g = side(m), n = m > 0 ? 'a' : 'b'; tube('hn' + n, [g[0], g[1], g[2] - 90], [g[0], g[1], g[2] + 90], 15); for (const z of [-80, 80]) { tube('hl' + n + z, [g[0], 8, g[2] + z], [g[0], g[1], g[2] + z], 9); tube('hf' + n + z, [g[0] - 55, 8, g[2] + z], [g[0] + 55, 8, g[2] + z], 8); } }
       const pul = !free && e.pulley; if (pul) { tower('a', pul, e.side || [0, 1]); if (pul[0] && !e.k2) tower('b', [-pul[0], pul[1], pul[2]], [-(e.side || [0, 1])[0], (e.side || [0, 1])[1]]); }
+      if (st.kind == 'core' && !free) coreGear(st, X, e);
       for (const h of halves) {
         const off = !free && e.k2 && h != halves[0]; h.grip.visible = !off && !!pul && !e.rope; if (h.grip.visible) { h.grip.position.set(...gp); h.grip.quaternion.setFromUnitVectors(Y, V(ga)); }
         h.db.children.forEach((c, i) => c.visible = !(e.club && (i == 1 || i == 2))); h.db.visible = !off && e.eq == 'db'; h.bar.visible = e.eq == 'bar' || e.eq == 'barUp'; h.cab.visible = !off && (e.eq == 'cable' || e.eq == 'barUp');
         if (h.db.visible) { h.db.position.set(...gp); h.db.quaternion.setFromUnitVectors(Y, V(ga)); h.db.scale.setScalar(free ? .75 + S.F.kg / 60 : 1); }
         if (h.bar.visible) { const { b1, pl, pl2 } = h.bar.userData, up = e.eq == 'barUp', out = up ? -gp[0] + 110 : 620; h.bar.position.set(0, gp[1], gp[2]); h.bar.rotation.z = Math.PI / 2; b1.scale.y = out; b1.position.y = out / 2; pl.visible = pl2.visible = !up; pl.position.y = 560; pl2.position.y = 586; }
         if (h.cab.visible) { const to = e.eq == 'barUp' ? [0, 2350, gp[2]] : pul ? un(pul, st.root) : e.from ? add([0, 1300, 0], e.from) : add(fx.pt, mul(fx.dirT, -750)), fr = e.eq == 'barUp' ? [0, gp[1], gp[2]] : free ? add(fx.pt, mul(fx.dirT, fx.at == 'elbow' ? -45 : 0)) : gp, d = sub(to, fr), l = len(d); h.cab.position.set(...add(fr, mul(d, .5))); h.cab.scale.y = l; h.cab.quaternion.setFromUnitVectors(Y, V(norm(d))); }
+        if (e.gear == 'bell' && h != halves[0]) { const X1 = A.XX[1]; h.db.visible = true; h.db.position.set(...rig.app(X1[6], J.GR)); h.db.quaternion.setFromUnitVectors(Y, V(qrot(X1[6].q, J.GA))); h.db.scale.setScalar(1.12); }
       }
     }
     const WORLD = { down: [0, 1, 0], front: [0, 0, -1], up: [0, -1, 0], back: [0, 0, 1], inn: [-1, 0, 0], out: [1, 0, 0] };

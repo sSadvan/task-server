@@ -38,6 +38,7 @@ h1{position:absolute;left:24px;top:18px;margin:0;font-size:34px;line-height:1.05
 #play{display:flex;gap:12px;align-items:center;padding:8px 14px 8px 8px;border-radius:12px;background:#062021c9}
 #go{flex:none;width:46px;height:46px;border-radius:50%;background:#fff;display:grid;place-content:center}
 #go svg{width:20px;height:20px;fill:#0b2324}
+#pump,#pumpR button{min-height:44px;padding:0 14px;border-radius:10px;background:#062021c9;color:#fff;font-size:14px;font-weight:600;white-space:nowrap}#pump{background:var(--red)}#pump[aria-pressed=true],#pumpR [aria-pressed=true]{background:#fff;color:#0f3b3c}#pumpR{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#pumpR[hidden]{display:none}#pumpT{padding:0 12px;min-height:44px;display:flex;align-items:center;border-radius:10px;background:#062021c9;color:#fff;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}#pumpT:empty{display:none}
 #phase{flex:none;width:8.6em;font-size:14px;font-weight:600}
 input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:28px;background:none;margin:0;cursor:pointer;--t:var(--line)}
 input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--t)}
@@ -82,6 +83,7 @@ details p{margin:0 0 10px}a{color:inherit}
  h1{font-size:24px;left:16px;top:14px}#viewbar{top:50px;left:10px;right:10px;flex-wrap:nowrap;gap:4px}#views{flex:1}#views button{flex:1 1 auto;padding:0 3px;min-height:36px;font-size:11.5px;white-space:nowrap}#full{min-height:36px;padding:0 6px;font-size:11.5px;white-space:nowrap}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
  #pad{right:8px}#pad button{width:40px;height:40px}
  #play{padding:4px 10px 4px 5px}#go{width:40px;height:40px}#phase{width:7.4em;font-size:13px}#labels button{font-size:13px;padding:3px 6px}#stage{height:max(420px,58svh)}
+ #pump,#pumpR button,#pumpT{min-height:40px;padding:0 11px;font-size:13px}
  aside #layer{margin-top:10px;background:var(--soft)}aside #layer button{flex:1;color:var(--mute)}aside #layer [aria-pressed=true]{background:var(--ink);color:var(--bg)}aside #mass{margin-top:8px;height:44px;background:var(--soft)}}
 #tech ol{margin:8px 0 0;padding-left:22px}#tech li{margin:0 0 6px;font-size:15px;line-height:1.45}
 </style>
@@ -89,7 +91,7 @@ details p{margin:0 0 10px}a{color:inherit}
 <body>
 <main>
  <section id="stage" aria-label="3D-модель тела">
-  <div id="wait"><div><strong id="waitT">Загружаю модель</strong><br>около 4 МБ</div></div>
+  <div id="wait"><div><strong id="waitT">Загружаю модель</strong><br>около 5 МБ</div></div>
   <svg id="lines" aria-hidden="true"></svg><div id="labels"></div>
   <div id="kE" hidden style="position:absolute;left:0;top:0"><button class="knob" data-n="колено" aria-label="Тащите, чтобы двигать колено"></button></div>
   <div id="kW" hidden style="position:absolute;left:0;top:0"><button class="knob" data-n="голень" aria-label="Тащите, чтобы сгибать колено"></button></div>
@@ -98,10 +100,12 @@ details p{margin:0 0 10px}a{color:inherit}
   <div id="viewbar"><div id="views" class="seg" role="group" aria-label="Ракурс"></div><div class="seg"><button id="full" aria-pressed="false">Всё тело</button></div></div>
   <div id="pad" role="group" aria-label="Камера"><button data-m="up" aria-label="Камера выше">▲</button><button data-m="in" aria-label="Приблизить">＋</button><button data-m="out" aria-label="Отдалить">−</button><button data-m="down" aria-label="Камера ниже">▼</button></div>
   <div id="dock">
+   <div id="pumpR" hidden><span id="pumpT" role="status"></span><button id="pumpB" aria-pressed="false">Показать «до»</button><button id="pumpX">Сбросить</button></div>
    <div id="opts">
     <div class="seg" id="color" role="group" aria-label="Что показывает цвет"></div>
     <div class="seg" id="layer" role="group" aria-label="Слои"></div>
     <label id="mass">Масса<input type="range" id="massR" min="0" max="100" value="45"></label>
+    <button id="pump" aria-pressed="false">Пампинг</button>
     <div id="key"><span id="k0"></span><b></b><span id="k1"></span></div>
    </div>
    <div id="play"><button id="go" aria-label="Пауза"><svg viewBox="0 0 20 20"><path/></svg></button><div id="phase"></div><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Положение в движении"><button id="spd" aria-label="Скорость" style="font-size:14px;font-weight:600;min-width:44px;min-height:44px">1×</button></div>
@@ -120,7 +124,7 @@ details p{margin:0 0 10px}a{color:inherit}
   <p id="len">Полоса — усилие. Длина: 0% — мышца полностью укорочена, 100% — полностью растянута.</p>
   <ul id="list"></ul>
   <details><summary>Откуда данные и насколько это точно</summary>
-   <p>Форма костей и мышц взята из открытого атласа, это не рисунок. Лопатка скользит по рёбрам и поворачивается вместе с рукой, надколенник ходит на связке постоянной длины, стопы в упражнениях стоя не двигаются. В предплечье вращается только лучевая кость: ладонью вниз она ложится поперёк локтевой. В упражнениях поворот предплечья и запястье подбираются под рукоять. Мышцы огибают кости и отодвигают соседей, чтобы не проходить друг сквозь друга, но на пределе сгиба мелкие пересечения остаются. Позвоночник не гнётся.</p>
+   <p>Форма костей и мышц взята из открытого атласа, это не рисунок. Лопатка скользит по рёбрам и поворачивается вместе с рукой, надколенник ходит на связке постоянной длины, стопы в упражнениях стоя не двигаются. В предплечье вращается только лучевая кость: ладонью вниз она ложится поперёк локтевой. В упражнениях поворот предплечья и запястье подбираются под рукоять. Мышцы огибают кости и отодвигают соседей, чтобы не проходить друг сквозь друга, но на пределе сгиба мелкие пересечения остаются. Поясница сгибается и поворачивается только в упражнениях на пресс, грудной отдел и шея не гнутся.</p>
    <p>Женское тело — тот же атлас, перестроенный под средние женские пропорции: шире таз и лонная дуга, уже плечи, грудная клетка и талия, тоньше кости и мышцы, предплечье сильнее отходит наружу. Это не скан конкретной женщины. Рост и длина рук и ног у обоих тел одинаковые, поэтому техника сравнивается на одних и тех же снарядах. Грудь показана прозрачным контуром поверх грудных мышц: сами мышцы под ней видны, а лёжа контур уплощается. Проценты в упражнениях у обоих тел одинаковые; в режиме «Двигать самому» учтены меньшая сила и вес. Источники: <a href="https://journals.physiology.org/doi/full/10.1152/jappl.2000.89.1.81">масса мышц у 468 мужчин и женщин</a>, <a href="https://anatomypubs.onlinelibrary.wiley.com/doi/full/10.1002/ar.23549">форма таза</a>, <a href="https://journals.viamedica.pl/folia_morphologica/article/view/101752/86437">угол локтя</a>.</p>
    <p>Прозрачный силуэт кожи показан на той половине тела, которая не работает, на голове и на груди женского тела. Это нейтральный манекен для пропорций: он растёт вместе с ползунком «Масса» (у женского тела слабее), а в слое «Скелет» скрыт.</p>
    <p>Проценты в упражнениях — обобщённая оценка по ЭМГ-исследованиям. У разных людей, весов и техник они заметно отличаются. Сравнивайте мышцы между собой, а не читайте число как точное измерение.</p>
@@ -128,6 +132,8 @@ details p{margin:0 0 10px}a{color:inherit}
    <p>Сетки: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy">Z-Anatomy</a>, CC BY-SA 4.0, на основе <a href="https://dbarchive.biosciencedbc.jp/en/bodyparts3d/lic.html">BodyParts3D</a> © The Database Center for Life Science, CC BY 4.0. Сетки взяты из набора Svitylo 3D Anatomy Atlas, упрощены, пальцы согнуты, силуэт кожи сглажен, добавлены подвижность, рост массы и женские пропорции. Изменённая модель распространяется по <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ru">CC BY-SA 4.0</a>.</p>
    <p>Ритм лопатки: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2657311">Ludewig и соавт., 2009</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC2841046">Braman и соавт., 2009</a>. Дельты в упражнениях: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7706677">Campos и соавт., 2020</a>. Трапеция при сведении лопаток: <a href="https://www.jospt.org/doi/10.2519/jospt.2010.3018">Oyama и соавт., 2010</a>.</p>
    <p>Руки и грудь: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10054060">три хвата в сгибаниях на бицепс</a>, <a href="https://minds.wisconsin.edu/handle/1793/53487">восемь упражнений на трицепс</a>, <a href="https://www.mdpi.com/1660-4601/19/20/13211">отжимания на брусьях</a>, <a href="https://www.mdpi.com/1660-4601/17/19/7339">угол скамьи в жиме</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12277279">отведения с гантелью и на блоке</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/23302754">хват в разведениях на заднюю дельту</a>. Для упражнений на кисть таких сравнений почти нет, уровни там поставлены по анатомии.</p>
+   <p>Пресс: <a href="https://www.jospt.org/doi/10.2519/jospt.2006.36.2.45">Escamilla и соавт., 2006</a>, <a href="https://www.jospt.org/doi/full/10.2519/jospt.2010.3073">2010</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5384053">сравнение роликов и подвесных петель</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7345922">обзор упражнений на корпус</a>. Для наклонов с гантелью, поворотов с мячом и скручиваний на блоке прямых замеров найти не удалось: уровни там оценены по анатомии. Поперечная мышца живота не показана, а сгибатели бедра видны в разделе «Низ тела».</p>
+   <p>Пампинг: за восемь повторов мышцы наполняются тем сильнее, чем больше они работают в этом упражнении, потом эффект медленно сходит. Прибавка объёма нарочно преувеличена, чтобы её было видно: настоящая заметно скромнее. Это иллюстрация, а не измерение и не прогноз роста.</p>
    <p>Уровни работы ног опираются на исследования: <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7039033">обзор ЭМГ большой ягодичной</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1279170/full">ягодичный мост и присед</a>, <a href="https://link.springer.com/article/10.1007/s00421-019-04181-y">глубина приседа и объём мышц</a>, <a href="https://pubmed.ncbi.nlm.nih.gov/33009197">сгибания сидя и лёжа</a>, <a href="https://www.frontiersin.org/journals/physiology/articles/10.3389/fphys.2023.1272106/full">подъёмы на носки стоя и сидя</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7727410">обзор ЭМГ средней и малой ягодичных</a>, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7369968">положение стоп в жиме ногами</a>, <a href="https://dialnet.unirioja.es/descarga/articulo/10551619.pdf">варианты приседа</a>, <a href="https://link.springer.com/article/10.1186/s13102-025-01306-z">наклон корпуса в болгарских выпадах</a>, <a href="https://www.tandfonline.com/doi/full/10.1080/02640414.2025.2486879">мышцы задней поверхности в сгибаниях и нордических</a>, <a href="https://www.sciencedirect.com/science/article/abs/pii/S0895435621002870">спор о пользе нордических для профилактики травм</a>. Для части новых упражнений на ноги прямых сравнений нет, уровни там поставлены по анатомии и похожим движениям.</p>
   </details>
  </aside>
@@ -140,6 +146,7 @@ details p{margin:0 0 10px}a{color:inherit}
 <script src="contact.js"></script>
 <script src="fit.js"></script>
 <script src="drag.js"></script>
+<script src="upper/moves.js"></script>
 <script src="upper/data.js"></script>
 <script src="lower/data.js"></script>
 <script src="upper/part.js"></script>
