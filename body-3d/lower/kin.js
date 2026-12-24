@@ -133,7 +133,7 @@ function Rig(M) {
   }
   function lerp3(a, b, t) { return add(mul(a, 1 - t), mul(b, t)); }
   { const I = [0, 1, 2, 3, 4, 5].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4); lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, even: [['gmaxU', 'gmaxL', 6]], dyn: [['gasM', 'semm'], ['gasM', 'semt'], ['gasL', 'bicL'], ['gasL', 'bicS'], ['gasM', 'grac']] }); offsets(I, tmp); shape.rest(tmp); }
-  return { SGN: -FL, K, J, HP, solve, root, unroot, ik, skin, lengths, offsets, thick: (a, b) => shape.thick(a, b), under: () => shape.under(), byMuscle, S0, activations, sole, app, comp, M };
+  return { SGN: -FL, K, J, HP, solve, root, unroot, ik, skin, lengths, offsets, thick: (a, b) => shape.thick(a, b), byMuscle, S0, activations, sole, app, comp, M };
 }
 root.KIN = root.KIN || {}; root.KIN.lower = { Rig };
 })(typeof window == 'undefined' ? globalThis : window);

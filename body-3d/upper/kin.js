@@ -186,7 +186,7 @@ function Rig(M) {
     const I = [0, 1, 2, 3, 4, 5, 6].map(() => ({ q: [0, 0, 0, 1], t: [0, 0, 0], d: [0, 0, 0, 0] })), tmp = new Float32Array(strands.length * K * 4);
     lengths(I, S0); shape = globalThis.Kin.Shape(M, K, LAYER, skinQ, taut, Q, { iter: 5, dyn: DYN, mid: ['rhom', 'trapM', 'trapL', 'lat'] }); offsets(I, tmp); shape.rest(tmp);
   }
-  return { K, offsets, thick: (a, b) => shape.thick(a, b), under: () => shape.under(), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about, dual, joinP };
+  return { K, offsets, thick: (a, b) => shape.thick(a, b), J, solve, skin, lengths, byMuscle, S0, activations, height, dirOf, app, M, FA, WF, WD, about, dual, joinP };
 }
 root.Kin = root.Kin || {}; root.KIN = root.KIN || {}; root.KIN.upper = { Rig }; Object.assign(root.Kin, { qrot, qax, qm, qinv, qfromto, add, sub, mul, dot, cross, len, norm, clamp, lerp, sst, D, trunkU, NSP, lerp3: (a, b, t) => add(mul(a, 1 - t), mul(b, t)), app });
 })(typeof window == 'undefined' ? globalThis : window);

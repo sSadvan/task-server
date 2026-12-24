@@ -15,7 +15,7 @@ root.Fit = function (A, S, kit, keyShape) {
   const crease = A.name == 'lower' ? (x, r) => { const h = Math.abs(x[1].q[0]), k = ss(.55, .75, h), a = (r[1] - 925 - 33 * k) / 34, b = (r[2] - 108 + 24 * k) / 34; return [r[0] - 17 * ss(.3, .6, h) * Math.exp(-a * a - b * b) * ss(85, 130, -r[0]), r[1], r[2]]; } : (x, r) => r;
   // поза, в которой можно спрашивать точки поверхности в мире, мм
   function pose(st, X, tex) {
-    const R = kit.rootX(st.root), m = level(), pu = [0, 1].map(h => A.MU.map((_, i) => swell(i, h))), c = { st, X, R, W: p => add(root.Kin.qrot(R.q, p), R.t), dir: v => root.Kin.qrot(R.q, v) }, got = {};
+    const R = kit.rootX(st.root), m = level(), c = { st, X, R, W: p => add(root.Kin.qrot(R.q, p), R.t), dir: v => root.Kin.qrot(R.q, v) }, got = {};
     const pts = (h, s) => { const key = h * 10 + s; if (got[key]) return got[key]; const out = [], x = X[h] || X[0], sx = h ? -1 : 1, t = tex && (tex[h] || tex[0]), put = p => { const w = c.W([p[0] * sx, p[1], p[2]]); out.push(w[0], w[1], w[2]); };
       if (s < GH) { const X6 = x[s], r = rigid[s]; if (!s && x.S) for (let i = 0; i < r.length; i += 3) { const p = [r[i], r[i + 1], r[i + 2]], y = root.Kin.trunkU(p); put(A.rig.skin(x, p, [1, 0, 0, 0, 0, 0, 0, y])); } else for (let i = 0; i < r.length; i += 3) put(add(root.Kin.qrot(X6.q, [r[i], r[i + 1], r[i + 2]]), X6.t)); } else { // кожа: корпус неподвижен, ноги силуэта сгибаются вместе с позой
         const Y = A.skinFit && A.skinFit(st, h, x.S), mm = Math.max(0, m), bk = 1 - A.bust(st); for (let i = 0; i < SK.t.length; i++) { const w = SK.w[i], k = SK.t[i] * mm; let p = [0, 1, 2].map(a => SK.p[i * 3 + a] + SK.n[i * 3 + a] * k - SK.b[i * 3 + a] * bk); if (w[0] < .98 || x.S) { if (!Y) continue; const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; if (x.S && w[0]) loin(x.S, w[7], w[0], q, e); for (let s = x.S ? 1 : 0; s < 7; s++) if (w[s]) for (let a = 0; a < 4; a++) { q[a] += w[s] * Y[s].q[a]; e[a] += w[s] * Y[s].d[a]; } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; } p = add(root.Kin.qrot(q, p), [2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]), 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]), 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0])]); } put(p); }
@@ -23,14 +23,13 @@ root.Fit = function (A, S, kit, keyShape) {
       if (s < GH) for (const v of by[s]) {
         const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; for (let k = 0; k < 7; k++) { const w = k < 3 ? w0[v * 4 + k] : w1[v * 4 + k - 3]; if (w && !k && x.S) loin(x.S, w0[v * 4 + 3] / 255, w, q, e); else if (w) for (let a = 0; a < 4; a++) { q[a] += w * x[k].q[a]; e[a] += w * x[k].d[a]; } } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; }
         const u = ma[v * 4 + 2] / 255, o = [0, 0, 0, 1]; if (t && A.MU[mb[v * 4 + 3]].strands[1]) { const y = u * (K - 1), k = Math.min(y | 0, K - 2), f = y - k, a = mb[v * 4], b = mb[v * 4 + 1], g = mb[v * 4 + 2] / 255; for (let i = 0; i < 4; i++) o[i] = (t[(a * K + k) * 4 + i] * (1 - f) + t[(a * K + k + 1) * 4 + i] * f) * (1 - g) + (t[(b * K + k) * 4 + i] * (1 - f) + t[(b * K + k + 1) * 4 + i] * f) * g; }
-        const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), g = m + pu[h][mb[v * 4 + 3]], d = (ma[v * 4] * g + ma[v * 4 + 1] * bul * (1 + g)) / 4, p = [P[v * 3] + mo[v * 3] * d, P[v * 3 + 1] + mo[v * 3 + 1] * d, P[v * 3 + 2] + mo[v * 3 + 2] * d], r = root.Kin.qrot(q, p);
+        const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), d = (ma[v * 4] * m + ma[v * 4 + 1] * bul * (1 + m)) / 4, p = [P[v * 3] + mo[v * 3] * d, P[v * 3 + 1] + mo[v * 3 + 1] * d, P[v * 3 + 2] + mo[v * 3 + 2] * d], r = root.Kin.qrot(q, p);
         put(crease(x, [r[0] + 2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]) + o[0], r[1] + 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]) + o[1], r[2] + 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0]) + o[2]]));
       }
       return got[key] = out; };
     c.each = (segs, halves, f) => { for (const h of halves) for (const s of segs) { const p = pts(h, s); for (let i = 0; i < p.length; i += 3) f(p[i], p[i + 1], p[i + 2]); } }; return c;
   }
   const level = () => Math.ceil((A.U.uMass.value + .02) / .62 * 5 - .01) / 5 * .62 - .02;
-  const swell = (i, h) => Math.ceil(A.grow[h][i] / .06 - .15) * .06; // пампинг: снаряд отступает от набухшей мышцы ступенями
   const key = i => { const s = A.path[i], X = [A.rig.solve(s.P[0])]; X[1] = s.P[1] === s.P[0] ? X[0] : A.rig.solve(s.P[1]); return pose(s, X, [keyShape(A, i, 0).t, s.P[1] === s.P[0] ? null : keyShape(A, i, 1).t]); };
   let memo = {}, memoFor = '', poses = {}, now = null, at = 0, ex = false;
   // spec(c) -> { o: точка, n: куда лежит тело, u: вдоль подушки, hu, hv: полуразмеры, segs, halves, far: дальше этого точки не касаются, tilt: предел наклона }
@@ -46,7 +45,7 @@ root.Fit = function (A, S, kit, keyShape) {
   }
   return {
     GH,
-    begin(st, X, tex, u) { ex = u !== undefined; at = (u || 0) * NS; if (ex) { const k = (A.E && A.E.id) + '|' + level().toFixed(3) + A.grow.map(g => g.reduce((s, _, i, G) => s + Math.round(swell(i, G === A.grow[1] ? 1 : 0) / .06), '|')).join(''); if (k != memoFor) { memo = {}; poses = {}; memoFor = k; } } now = pose(st, X, tex); return now; },
+    begin(st, X, tex, u) { ex = u !== undefined; at = (u || 0) * NS; if (ex) { const k = (A.E && A.E.id) + '|' + level().toFixed(3); if (k != memoFor) { memo = {}; poses = {}; memoFor = k; } } now = pose(st, X, tex); return now; },
     reset() { memoFor = ''; },
     free() { poses = {}; },
     // подушка w×t×l: лежит лицом к телу; возвращает центр

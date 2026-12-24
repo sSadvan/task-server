@@ -92,8 +92,6 @@ root.Kin.Shape = function (M, K, LAYER, skinQ, taut, Q, opt) {
     const cnt = new Float32Array(NN); for (let v = 0; v < ma.length / 4; v++) { const k = Math.round(ma[v * 4 + 2] / 255 * (K - 1)), j = mb[v * 4 + 2] < 128 ? mb[v * 4] : mb[v * 4 + 1]; if (j < N) { const i = j * K + k; TH[i] += ma[v * 4 + 1] / 4; cnt[i]++; } }
     for (let i = 0; i < NN; i++) if (cnt[i]) TH[i] /= cnt[i];
   };
-  // какие более глубокие мышцы лежат прямо под каждой: когда они набухают, верхняя приподнимается вместе с ними
-  offsets.under = () => { const n = MU.map(() => new Map()); for (let c = 0; c < C.n; c++) { const a = S[(C.ni[c] / K) | 0].m, b = C.nb[c]; if (lay[b] < lay[a]) n[a].set(b, (n[a].get(b) || 0) + 1); } return n.map((m, a) => [...m].map(([b, k]) => [b, k / (MU[a].strands[1] * K)]).filter(([, f]) => f > .06)); };
   offsets.count = () => C.n;
   return offsets;
 };

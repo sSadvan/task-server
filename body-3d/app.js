@@ -1,6 +1,6 @@
 {
 // Общее ядро страницы: сцена, материалы, проигрывание, панель. Верх и низ тела описаны в upper/part.js и lower/part.js.
-const $ = id => document.getElementById(id), { clamp, lerp, sst, qrot, qinv, qax, app, add, sub, mul, dot, len, norm } = Kin, T3 = THREE;
+const $ = id => document.getElementById(id), { clamp, lerp, qrot, qinv, qax, app, add, sub, mul, dot, len, norm } = Kin, T3 = THREE;
 const small = matchMedia('(max-width:820px),(max-height:500px) and (pointer:coarse)'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CFG = window.PARTS, NAMES = ['upper', 'lower'], NS = 24;
 const S = window.S = { body: 'm', part: 'upper', mode: 'ex', ex: { upper: 'lateral', lower: 'squat' }, play: !calm, spd: 1, p: 0, color: 'work', layer: 'all', mass: 45, full: false, sel: null, hide: [], free: { upper: { ...CFG.upper.free }, lower: { ...CFG.lower.free } }, get F() { return this.free[this.part]; } };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
@@ -103,11 +103,11 @@ ${LOIN}void prep(){loin(w0.w);gQ=w0.x*sQ+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*u
     const group = new T3.Group(), body = new T3.Group(); body.scale.setScalar(.01); body.position.set(0, -HP[1] / 100, -HP[2] / 100); group.add(body); group.visible = false; scene.add(group);
     const arr = v => new Float32Array(NM).fill(v), col = new Float32Array(NM * 3); MU.forEach((m, i) => new T3.Color(INFO[m.key] ? INFO[m.key].c : '#b9a99c').convertSRGBToLinear().toArray(col, i * 3));
     const mkTex = () => { const t = new T3.DataTexture(new Float32Array(K * N * 4), K, N, T3.RGBAFormat, T3.FloatType); t.magFilter = t.minFilter = T3.NearestFilter; return t; };
-    const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) }, uAP: { value: new Float32Array(NM * 3) }, ...spineU() }), UH = [own(), own()];
+    const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) }, ...spineU() }), UH = [own(), own()];
     const U = { uMass: { value: .3 }, uVis: { value: arr(1) }, uSel: { value: arr(0) }, uCol: { value: col }, uMode: { value: 0 }, uAO: { value: 1 }, uFib: { value: fibTex() }, uBias: { value: Float32Array.from(MU, m => (cfg.bias[m.key] || 0) / 100) }, uHas: { value: Float32Array.from(MU, m => m.strands[1] ? 1 : 0) }, uMu: { value: new Float32Array(NM * 3) } };
   const VS = `attribute vec3 mo;attribute vec4 w0,w1,ma,mb,mq;
-uniform sampler2D uT;uniform vec4 uR[7],uD[7]${name == 'upper' ? ',uSQ[7],uSD[7]' : ''};uniform float uMass,uPass;uniform vec3 uMu[${NM}],uAP[${NM}];
-varying vec3 vQ;varying float vA,vTn,vO,vM,vP;
+uniform sampler2D uT;uniform vec4 uR[7],uD[7]${name == 'upper' ? ',uSQ[7],uSD[7]' : ''};uniform float uMass,uPass;uniform vec3 uMu[${NM}];uniform float uAct[${NM}];
+varying vec3 vQ;varying float vA,vTn,vO,vM;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec4 gQ,gE;int gI;
 ${name == 'upper' ? LOIN : 'vec4 sQ,sD;void loin(float u){sQ=uR[0];sD=uD[0];}'}
@@ -115,9 +115,9 @@ void prep(){gI=int(mb.w+.5);loin(w0.w);gQ=w0.x*sQ+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[
 vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
  if(uMu[gI].y>.5){float x=t*${(K - 1).toFixed(1)};int k=min(int(x),${K - 2});float f=x-float(k);int a=int(mb.x+.5),b=int(mb.y+.5);
   o=mix(mix(texelFetch(uT,ivec2(k,a),0),texelFetch(uT,ivec2(k+1,a),0),f),mix(texelFetch(uT,ivec2(k,b),0),texelFetch(uT,ivec2(k+1,b),0),f),mb.z/255.);}
- float act=uAP[gI].x,belly=smoothstep(0.,.32,t)*smoothstep(1.,.62,t);
+ float act=uAct[gI],belly=smoothstep(0.,.32,t)*smoothstep(1.,.62,t);
  float bulge=clamp(1./sqrt(max(o.a,.4))-1.,-.22,.42)*.8+act*.13*belly;
- float gm=uMass+uAP[gI].z;p+=mo*(ma.x*63.75*gm+ma.y*63.75*bulge*(1.+gm));vP=uAP[gI].y; // uAP: усилие, наполнение (цвет), прибавка объёма
+ p+=mo*(ma.x*63.75*uMass+ma.y*63.75*bulge*(1.+uMass));
  vQ=mq.xyz*.0625;vO=mq.w*.001;vA=act;vTn=ma.w;vM=float(gI);
  vec3 r=qr(gQ,p)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz))+o.xyz;${name == 'lower' ? '\n {float h=abs(uR[1].x);vec2 d=(r.yz-mix(vec2(925.,108.),vec2(958.,84.),smoothstep(.55,.75,h)))/34.;r.x-=17.*smoothstep(.3,.6,h)*exp(-dot(d,d))*smoothstep(-85.,-130.,r.x);} // провал сбоку в сгибе таза' : ''}
  return r;}
@@ -125,18 +125,18 @@ vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
   const KILL = `{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+uMu[gI].z,1.);gl_Position.z=q.z/q.w*gl_Position.w;}if(abs(uMu[gI].x-(uPass>.5?.5:1.))>.1)gl_Position=vec4(2.,2.,2.,1.);`;
     const patch = (m, pass, frag, h) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UH[h], { uPass: { value: pass } }); s.vertexShader = VS + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', (m.isMeshDepthMaterial || m.isMeshBasicMaterial ? 'prep();' : '') + 'vec3 transformed=flesh(position);').replace('#include <project_vertex>', '#include <project_vertex>\n' + (m.isMeshDepthMaterial ? KILL.replace('uMu[gI].z', cfg.core == 'solid' ? `(gI==${IX.core}||gI==${IX.erec}||gI==${IX.oblI}?-.3:gI==${IX.oblE}?-.18:0.)` : '0.') : KILL)); if (frag) s.fragmentShader = frag(s.fragmentShader); }; m.customProgramCacheKey = () => name + m.type + pass; return m; };
   // vQ — место волокна в поперечном сечении мышцы: оно одно на всю длину волокна, поэтому рисунок идёт вдоль мышцы. uFib: r — пучки с тёмными бороздами, g — мягкий шум
-  const FIB = `varying vec3 vQ;varying float vA,vTn,vO,vM,vP;uniform highp sampler3D uFib;uniform float uMode,uAO,uLen[${NM}],uSel[${NM}],uMass;uniform vec3 uCol[${NM}];
+  const FIB = `varying vec3 vQ;varying float vA,vTn,vO,vM;uniform highp sampler3D uFib;uniform float uMode,uAO,uLen[${NM}],uSel[${NM}],uMass;uniform vec3 uCol[${NM}];
 vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return vec2(a*.62+b*.38,a);}
 `;
   const muscleMat = h => patch(new T3.MeshStandardMaterial({ roughness: .5, side: T3.DoubleSide }), 0, f => FIB + f.replace('#include <color_fragment>', `
  int id=int(vM+.5);${IX.lat === undefined ? '' : `if(id==${IX.lat}&&!gl_FrontFacing)discard;`}vec2 f2=fib();float fb=f2.x,big=texture(uFib,vQ*.006+.11).g;vec3 rest=vec3(.40,.222,.178),c;float glow=0.;
- if(uMode<.5){float a=smoothstep(.04,1.,vA);c=mix(mix(rest,vec3(.47,.075,.062),vP),vec3(.70,.20,.135),smoothstep(0.,.36,a));c=mix(c,vec3(.74,.035,.018),smoothstep(.28,.82,a));glow=a*a*.09+vP*.028;}
+ if(uMode<.5){float a=smoothstep(.04,1.,vA);c=mix(rest,vec3(.70,.20,.135),smoothstep(0.,.36,a));c=mix(c,vec3(.74,.035,.018),smoothstep(.28,.82,a));glow=a*a*.09;}
  else if(uMode<1.5){float l=uLen[id];if(l<0.)c=rest*.8;else c=l<.5?mix(vec3(.80,.05,.025),rest,smoothstep(.04,.5,l)):mix(rest,vec3(.03,.22,.80),smoothstep(.5,.96,l));}
  else c=uCol[id];
  float tn=smoothstep(.35,.85,vTn),ao=mix(1.,vO,uAO);c=mix(c,mix(vec3(.80,.72,.60),c,.16),tn*.9);
- c*=mix(mix(.66-.14*vP,1.14+.05*vP,fb),mix(.9,1.05,fb),tn)*mix(.9,1.1,big);c*=mix(vec3(.24,.14,.14),vec3(1.),smoothstep(.05,.95,ao));c=mix(c,c*.32,step(.5,-uSel[id]));glow*=step(-.5,uSel[id])*(.35+.65*ao);
- diffuseColor.rgb=c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(.60,.44,fb)+.1*tn-.09*vP*(1.-tn);').replace('#include <normal_fragment_maps>', `
- {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp);float h=mix(f2.y,fb,.25)*(1.-tn*.75)*(.008+.010*uMass+.005*vP);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*smoothstep(.04,.45,abs(dot(normalize(vViewPosition),normal)));normal=normalize(abs(dt)*normal-g);vec3 vd=normalize(vViewPosition);float fc=dot(normal,vd);if(fc<.25){vec3 gn=normalize(cross(dx,dy));gn*=sign(dot(gn,vd));normal=normalize(mix(normal,gn,smoothstep(.25,-.05,fc))+vd*.1);}}`)
+ c*=mix(mix(.66,1.14,fb),mix(.9,1.05,fb),tn)*mix(.9,1.1,big);c*=mix(vec3(.24,.14,.14),vec3(1.),smoothstep(.05,.95,ao));c=mix(c,c*.32,step(.5,-uSel[id]));glow*=step(-.5,uSel[id])*(.35+.65*ao);
+ diffuseColor.rgb=c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(.60,.44,fb)+.1*tn;').replace('#include <normal_fragment_maps>', `
+ {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp);float h=mix(f2.y,fb,.25)*(1.-tn*.75)*(.008+.010*uMass);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*smoothstep(.04,.45,abs(dot(normalize(vViewPosition),normal)));normal=normalize(abs(dt)*normal-g);vec3 vd=normalize(vViewPosition);float fc=dot(normal,vd);if(fc<.25){vec3 gn=normalize(cross(dx,dy));gn*=sign(dot(gn,vd));normal=normalize(mix(normal,gn,smoothstep(.25,-.05,fc))+vd*.1);}}`)
     .replace('#include <emissivemap_fragment>', 'float rm=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);totalEmissiveRadiance+=vec3(1.,.13,.04)*glow+(c*.55+vec3(.03,.05,.05))*rm*ao+vec3(.10,.09,.07)*max(uSel[id],0.);').replace('#include <aomap_fragment>', 'reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(min(.16,dot(reflectedLight.directDiffuse,vec3(.5)))))*ao;reflectedLight.indirectDiffuse*=ao;'), h);
   const ghostMat = h => patch(new T3.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .8 }), 1, f => FIB + f.replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.55,.72,.70);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2);diffuseColor.a=.05+fr*.42;\n#include <output_fragment>'), h);
   const depthMat = h => patch(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }), 0, null, h);
@@ -166,7 +166,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     // точки подписей на поверхности мышц
     if (IX.absU !== undefined) { const o = keep.mo.array; for (const k of ['absU', 'absL']) { const m = MU[IX[k]]; for (let v = m.v0; v < m.v0 + m.n; v++) if (mpos[v * 3] > -2.5) o[v * 3] = 0; } } // половины белой линии не расходятся от роста массы
     const anchors = {}; { const mb = view('mb'), ma = view('ma'), mo = view('mo'); MU.forEach((m, i) => { if (!INFO[m.key]) return; const c = []; for (let v = m.v0; v < m.v0 + m.n; v++) c.push([ma[v * 4 + 1] * (1 - Math.abs(ma[v * 4 + 2] / 255 - .45)) * (ma[v * 4 + 3] < 90 ? 1 : .1), v]); c.sort((a, b) => b[0] - a[0]); anchors[m.key] = []; for (const [, v] of c.slice(0, Math.max(60, m.n >> 1))) { const p = [mpos[v * 3], mpos[v * 3 + 1], mpos[v * 3 + 2]]; if (anchors[m.key].every(q => len(sub(q.p, p)) > 26)) anchors[m.key].push({ i, p, o: [mo[v * 3] / 127, mo[v * 3 + 1] / 127, mo[v * 3 + 2] / 127], w: [...w.slice(v * SG, v * SG + SG), ...(SG == 7 ? [keep.w0.array[v * 4 + 3]] : [])].map(x => x / 255), T: ma[v * 4] / 4, j: mb[v * 4], k: Math.round(ma[v * 4 + 2] / 255 * (K - 1)) }); if (anchors[m.key].length > 9) break; } }); }
-    const z = () => new Float64Array(NM), A = { name, sex, cfg, M, put: fem ? fem.put : (i, p) => p, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, skull, loins, anchors, bg, act: z(), act2: z(), grow: [z(), z()], want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
+    const z = () => new Float64Array(NM), A = { name, sex, cfg, M, put: fem ? fem.put : (i, p) => p, INFO, GROUPS, EX, MU, NM, IX, N, K, NS, rig, J, U, UH, group, body, halves, ghosts, skull, loins, anchors, bg, act: z(), act2: z(), want: z(), want2: z(), lenPct: z().fill(-1), XX: [], lab: {}, past: [], E: null };
     A.mg = mg; Object.assign(A, cfg.make(A, kit));
     A.skins = halves.map(h => { const u = { uR: { value: Array.from({ length: 7 }, () => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: Array.from({ length: 7 }, () => new T3.Vector4()) }, ...spineU(), uMass: U.uMass, uUp: { value: name == 'upper' ? 1 : 0 }, uLegs: { value: name == 'upper' ? 0 : 1 }, uBust: { value: 1 } }, m = [1, 0].map(pre => { const x = new T3.Mesh(SK.g, skinMat(u, pre)); x.frustumCulled = false; x.renderOrder = pre ? 7 : 8; x.userData.skip = true; x.name = 'кожа'; h.g.add(x); return x; }); return { u, m }; });
     { const s = A.skinPts = { p: [], n: [], t: [], w: [], b: [] }, seen = new Set(); for (let i = 0; i < SK.len; i++) { const y = SK.y(i), w = SK.w(i); if (name == 'lower' ? y < 1040 || w[0] < .6 : y > 960 || w[1] + w[2] > 0 || w[4] + w[5] + w[6] > .1) continue; const k = [0, 1, 2].map(a => Math.floor(SK.p[i * 3 + a] / 15)).join(); if (seen.has(k)) continue; seen.add(k); for (let a = 0; a < 3; a++) { s.p.push(SK.p[i * 3 + a]); s.b.push(SK.bu[i * 3 + a]); s.n.push(SK.n[i * 3 + a]); } s.t.push(SK.t(i)); s.w.push(name == 'lower' ? [1] : w); } }
@@ -245,7 +245,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   let fly = null, vw, fd = 24; const HI = Math.tan(15 * Kin.D) * 2;
   const stNow = () => S.mode == 'ex' && A.path ? poseAt(S.p) : A.freeState(S.F);
   function aim(az = 0) { // вписывает нужную часть тела между верхом сцены и нижней панелью
-    const H = R.domElement.clientHeight || 700, top = small.matches ? 14 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 52 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
+    const H = R.domElement.clientHeight || 700, top = small.matches ? 14 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 58 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
     if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, small.matches ? 43 : 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? sh(fd) : .3), c[2]); }
     let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[6], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
       if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|front|hands|hip)$/.test(eq) ? small.matches ? 380 : 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
@@ -262,7 +262,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   let cover = 0; // сколько пикселей сцены снизу закрывает выдвинутый лист (телефон)
   function keepIn() { // после движения отодвигает камеру, чтобы рука или нога со стрелкой не ушли за край сцены; ракурс не меняется
     if (S.mode != 'free' || !X || fly || mine || held) return; const W = el.clientWidth, H = el.clientHeight, rx = rootX(cur.root), pts = [app(rx, A.pts.kE(X)), app(rx, A.pts.kW(X))]; if (arrow.visible) pts.push(A.tip);
-    const L = 34, Rr = W - (small.matches ? 34 : 88), Tp = small.matches ? 34 : 132, B = H - Math.max(cover, $('dock').offsetHeight + (small.matches ? 48 : 0)) - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
+    const L = 34, Rr = W - (small.matches ? 34 : 88), Tp = small.matches ? 34 : 132, B = H - Math.max(cover, $('dock').offsetHeight + (small.matches ? 54 : 0)) - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
     eyeC.copy(cam); let t = body.clone();
     for (let i = 0; i < 24; i++) {
       const k = 1 + i * .05, D = dir.length() * k, u = D * HI / H; t.copy(body);
@@ -383,7 +383,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   const toLoad = (F, k) => { if (A.kg0 && F.kg == A.kg0(F.load)) F.kg = A.kg0(k); F.load = k; };
   function setMode(m) {
     if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = A.held('kW'); F.inv = 0; toLoad(F, A.enter(A.E)); if (A.flat) A.flat(F); }
-    const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = $('pump').hidden = m != 'ex'; $('toEx').hidden = m == 'ex'; $('mvT').hidden = $('s0').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
+    const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = m != 'ex'; $('toEx').hidden = m == 'ex'; $('mvT').hidden = $('s0').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
     tail = null; syncFree(); buildList(); if (was != m && vw && !near) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
   }
   $('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
@@ -437,7 +437,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   }
   const idOf = (x, y) => { const a = Math.round(x / 2), b = px.h - 1 - Math.round(y / 2); return a < 0 || b < 0 || a >= px.w || b >= px.h ? 0 : px.d[(b * px.w + a) * 4]; };
   const scr = p => scrW(app(rootX(cur.root), p));
-  const surf = a => { const p = add(a.p, mul(a.o, a.T * (A.U.uMass.value + A.grow[0][a.i || 0]))), r = A.rig.skin(X, p, a.w), t = A.UH[0].uT.value.image.data, i = (a.j * A.K + a.k) * 4; return a.j < A.N && t[i + 3] ? [r[0] + t[i], r[1] + t[i + 1], r[2] + t[i + 2]] : r; };
+  const surf = a => { const p = add(a.p, mul(a.o, a.T * A.U.uMass.value)), r = A.rig.skin(X, p, a.w), t = A.UH[0].uT.value.image.data, i = (a.j * A.K + a.k) * 4; return a.j < A.N && t[i + 3] ? [r[0] + t[i], r[1] + t[i + 1], r[2] + t[i + 2]] : r; };
   function labels(t, dt) {
     const { MU, INFO, act, lenPct, U, anchors, lab } = A;
     const W = el.clientWidth, H = el.clientHeight; if (t - idAt > 140) { idAt = t; idPass();
@@ -448,7 +448,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     const max = small.matches ? 4 : 7, on = Object.entries(lab).filter(([, l]) => l.on).sort((a, b) => b[1].s - a[1].s).slice(0, max); let svg = '';
     const host = $('labels'); for (const b of host.children) b.dataset.k && !on.some(([k]) => k == b.dataset.k) && (b.hidden = true);
     const sides = [[], []]; const cx = W / 2; for (const [k, l] of on) { l.p = scr(surf(l.a)); if (l.side === undefined || Math.abs(l.p[0] - cx) > 40) l.side = l.p[0] < cx ? 0 : 1; sides[l.side].push([k, l]); }
-    const top = small.matches ? 14 : 116, bot = H - (small.matches ? Math.max(cover + 34, $('dock').offsetHeight + 90) : 150), gap = small.matches ? 28 : 34;
+    const top = small.matches ? 14 : 116, bot = H - (small.matches ? Math.max(cover + 34, $('dock').offsetHeight + 96) : 150), gap = small.matches ? 28 : 34;
     sides.forEach((s, sd) => {
       s.sort((a, b) => a[1].p[1] - b[1].p[1]); let y = top; const ys = s.map(([, l]) => y = Math.max(y + 0, Math.min(l.p[1] - 14, bot)) + gap).map(v => v - gap); for (let j = ys.length - 1, lim = bot; j >= 0; j--) { ys[j] = Math.min(ys[j], lim); lim = ys[j] - gap; }
       s.forEach(([k, l], j) => {
@@ -475,7 +475,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   }
   let down, tap = null, fingers = 0; R.domElement.addEventListener('pointerdown', e => { fingers = e.isPrimary ? 1 : fingers + 1; down = fingers > 1 || e.button ? null : [e.clientX, e.clientY, e.timeStamp]; });
   R.domElement.addEventListener('pointerup', e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return; const t0 = down[2]; down = null; const b = el.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, now = e.timeStamp;
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > (e.pointerType == 'touch' ? 12 : 6)) return; const t0 = down[2]; down = null; if (opened) { tap = null; return sheet(false); } const b = el.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, now = e.timeStamp;
     if (tap && t0 - tap.t < 350 && Math.hypot(x - tap.x, y - tap.y) < 28) { // второе касание подряд — приблизить это место; выбор мышцы от первого касания отменяется
       const sp = bodyAt(x, y), d = cam.position.distanceTo(ctl.target); if (S.sel != tap.sel) { S.sel = tap.sel; S.hide = tap.hide; card(); paint(); buildList(); } tap = null; near = null; press('near', ''); if (sp) focus(sp, clamp(d * .55, 5, 9)); return;
     }
@@ -487,96 +487,57 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   const icon = () => { $('go').querySelector('path').setAttribute('d', S.play ? 'M4 3h4v14H4zM12 3h4v14h-4z' : 'M5 2l13 8-13 8z'); $('go').setAttribute('aria-label', S.play ? 'Пауза' : 'Играть'); };
   $('go').onclick = () => { S.play = !S.play; if (S.play) { const u = Math.acos(1 - 2 * S.p) / Math.PI; clock = way > 0 ? u * .42 : .5 + (1 - u) * .42; } icon(); };
   $('scrub').oninput = e => { const v = e.target.value / 1000; way = v >= S.p ? 1 : -1; S.p = v; S.play = false; hold = false; icon(); dirty = true; };
-  // ---------- пампинг: подход из восьми повторов, рабочие мышцы наливаются цветом и объёмом
-  const REPS = 8, SWELL = .5, PUFF = { gmaxU: .65, gmaxL: .65 }, PU = { on: false, sets: 0, n: 0, done: 0, msg: '', before: false, show: 1, p: {}, cap: null, key: '' };
-  const pumpOf = A => PU.p[A.name] || (PU.p[A.name] = [new Float32Array(A.NM), new Float32Array(A.NM)]);
-  const pumped = () => Object.values(PU.p).some(q => q.some(a => a.some(v => v > .03)));
-  function pumpUI() {
-    const any = pumped(), on = PU.on, t = $('pumpT'); $('pump').textContent = on ? 'Закончить' : any ? 'Ещё подход' : 'Пампинг'; $('pump').setAttribute('aria-pressed', on); $('pump').hidden = S.mode != 'ex'; $('pumpR').hidden = !on && !any; $('pumpB').hidden = $('pumpX').hidden = on; $('pumpB').setAttribute('aria-pressed', PU.before);
-    const s = on ? (A.E.still ? 'Держим: ' + Math.floor(PU.n * PU.sec) + ' из ' + Math.round(REPS * PU.sec) + ' с' : 'Повтор ' + Math.min(REPS, Math.floor(PU.n) + 1) + ' из ' + REPS) : PU.msg; if (t.textContent != s) t.textContent = s;
-  }
-  function pumpStart() {
-    const E = A.E, top = [0, 1].map(() => new Float64Array(A.NM)); for (let k = 0; k <= 12; k++) for (let i = 0; i < A.NM; i++) { top[0][i] = Math.max(top[0][i], actAt(E, i, k / 12)); top[1][i] = Math.max(top[1][i], actAt2(E, i, k / 12)); }
-    const mx = Math.max(.5, ...top[0], ...top[1]), full = Math.min(1, .8 + .1 * PU.sets); PU.top = top; PU.cap = top.map(a => Float32Array.from(a, v => full * sst(v / mx, .3, .92)));
-    PU.key = A.name + E.id; PU.sec = E.d * 2.2; PU.n = 0; PU.on = true; PU.before = false; PU.msg = ''; if (S.color != 'work' || S.layer == 'bone') { S.color = 'work'; if (S.layer == 'bone') S.layer = 'all'; paint(); }
-    rewind(); S.play = true; icon(); pumpUI();
-  }
-  function pumpEnd(full) { PU.on = false; if (full || PU.n > 2) PU.sets++; PU.done = performance.now(); PU.msg = pumped() ? 'Мышцы налились' : ''; pumpUI(); }
-  $('pump').onclick = () => PU.on ? pumpEnd(false) : pumpStart();
-  $('pumpB').onclick = () => { PU.before = !PU.before; pumpUI(); dirty = true; };
-  $('pumpX').onclick = () => { PU.p = {}; PU.sets = 0; PU.before = false; PU.msg = ''; pumpUI(); dirty = true; };
-  let coolAt = 0;
-  function pump(t, dt, adv) { // adv — какая часть повтора прошла за кадр
-    if (PU.on && (S.mode != 'ex' || PU.key != A.name + A.E.id)) pumpEnd(false);
-    if (PU.on && adv) {
-      const q = pumpOf(A); PU.n += adv; for (let h = 0; h < 2; h++) for (let i = 0; i < A.NM; i++) { const c = PU.cap[h][i], a = (h ? A.act2 : A.act)[i]; if (c > q[h][i]) q[h][i] += (c - q[h][i]) * (1 - Math.exp(-adv * .34 * (.4 + 1.1 * a / (PU.top[h][i] || 1)))); }
-      if (PU.n >= REPS) { S.play = false; rewind(); icon(); pumpEnd(true); } else pumpUI(); dirty = true;
-    }
-    const w = PU.before ? 0 : 1; if (PU.show != w) { PU.show = calm ? w : PU.show + clamp(w - PU.show, -dt * 2.2, dt * 2.2); dirty = true; }
-    if (!PU.on && !calm && t - PU.done < 9000 && PU.done && pumped()) dirty = true; // пульс ещё виден
-    if (t - coolAt > 400) { const d = Math.min(2, (t - coolAt) / 1000), k = Math.pow(.5, d / 100); coolAt = t; if (!pumped()) { if (PU.msg || !$('pumpR').hidden && !PU.on) { PU.p = {}; PU.sets = 0; PU.msg = ''; pumpUI(); dirty = true; } return; } // после подхода кровь постепенно уходит
-      for (const n in PU.p) PU.p[n].forEach((a, h) => { for (let i = 0; i < a.length; i++) if (a[i] && !(PU.on && n == A.name && PU.cap[h][i] > .05)) a[i] = a[i] < .02 ? 0 : a[i] * k; }); dirty = true; }
-  }
   $('spd').onclick = () => { S.spd = { 1: .5, .5: .25, .25: 1 }[S.spd]; $('spd').textContent = { 1: '1×', .5: '½×', .25: '¼×' }[S.spd]; };
   $('massR').value = S.mass; $('massR').oninput = e => { S.mass = +e.target.value; paint(); };
   addEventListener('keydown', e => { if (e.target.matches('input,select') || e.ctrlKey || e.metaKey || e.altKey) return; const c = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'in', '=': 'in', '-': 'out' }[e.key]; if (c) { e.preventDefault(); return nudge(c, .5); } if (e.target.matches('button')) return; if (e.key == ' ') { e.preventDefault(); $('go').click(); } });
-  function swell(t) { // наполнение мышц -> цвет и объём; верхние мышцы приподнимаются над набухшими глубокими
-    const q = PU.p[A.name], live = PU.on ? 1 : PU.done ? clamp(1 - (t - PU.done - 5000) / 4000, 0, 1) : 0, b = (t / 1000 * 1.15) % 1, beat = calm || !live ? 0 : live * (Math.exp(-Math.pow((b - .12) / .07, 2)) + .55 * Math.exp(-Math.pow((b - .34) / .09, 2)));
-    const MU = A.MU; A.over = A.over || A.rig.under(); A.raise = A.raise || new Float32Array(A.NM); for (let h = 0; h < 2; h++) { const a = q && q[h], G = A.grow[h], u = A.UH[h].uAP.value; for (let i = 0; i < A.NM; i++) { let g = a ? a[i] : 0, lift = 0; if (a) for (const [j, f] of A.over[i]) { g = Math.max(g, a[j] * (MU[i].key == 'tfl' ? .95 : .4) * sst(f, .12, .5)); lift = Math.max(lift, a[j]); } G[i] = g * SWELL * (PUFF[MU[i].key] || 1) * ease(PU.show); lift *= (MU[i].key == 'tfl' ? .2 : .12) * PU.show; A.raise[i] = h ? Math.max(A.raise[i], lift) : lift; u[i * 3 + 1] = a ? a[i] * ease(PU.show) * (1 + .12 * beat) : 0; u[i * 3 + 2] = G[i] * (1 + .09 * beat); } }
-  }
-  const pack = () => { const u = A.U, m = u.uMu.value; for (let i = 0; i < A.NM; i++) { m[i * 3] = u.uVis.value[i]; m[i * 3 + 1] = u.uHas.value[i]; m[i * 3 + 2] = u.uBias.value[i] + (A.raise ? A.raise[i] : 0); for (const h of A.UH) h.uAP.value[i * 3] = h.uAct.value[i]; } }; // меньше векторов в вершинном шейдере: у телефонов их бывает всего 256
+  const pack = () => { const u = A.U, m = u.uMu.value; for (let i = 0; i < A.NM; i++) { m[i * 3] = u.uVis.value[i]; m[i * 3 + 1] = u.uHas.value[i]; m[i * 3 + 2] = u.uBias.value[i]; } }; // меньше векторов в вершинном шейдере: у телефонов их бывает всего 256
   const ease = u => (1 - Math.cos(Math.PI * clamp(u, 0, 1))) / 2;
   function step(t) {
-    requestAnimationFrame(step); const dt = Math.min(.05, (t - last) / 1000); last = t; if (document.hidden || busy) return; const { NM, act, act2, want, want2, E } = A; let adv = 0;
+    requestAnimationFrame(step); const dt = Math.min(.05, (t - last) / 1000); last = t; if (document.hidden || busy) return; const { NM, act, act2, want, want2, E } = A;
     if (S.mode == 'ex') {
-      if (S.play) { adv = dt * S.spd / (E.d * 2.2); clock = (clock + adv) % 1; const c = clock; if (c < .42) { S.p = ease(c / .42); way = 1; hold = false; } else if (c < .5) { S.p = 1; hold = true; } else if (c < .92) { S.p = 1 - ease((c - .5) / .42); way = -1; hold = false; } else { S.p = 0; hold = true; } $('scrub').value = S.p * 1000; dirty = true; }
+      if (S.play) { clock = (clock + dt * S.spd / (E.d * 2.2)) % 1; const c = clock; if (c < .42) { S.p = ease(c / .42); way = 1; hold = false; } else if (c < .5) { S.p = 1; hold = true; } else if (c < .92) { S.p = 1 - ease((c - .5) / .42); way = -1; hold = false; } else { S.p = 0; hold = true; } $('scrub').value = S.p * 1000; dirty = true; }
       const ec = S.play && way < 0 && !hold && !E.pose && !E.both && !E.still ? .72 : 1; for (let i = 0; i < NM; i++) { want[i] = actAt(E, i, S.p) * ec; want2[i] = actAt2(E, i, S.p) * ec; }
       $('phase').textContent = E.still ? 'Держим' : E.both ? (S.p > .97 ? 'Вправо' : S.p < .03 ? 'Влево' : way > 0 ? 'Поворот вправо' : 'Поворот влево') : E.pose ? (S.p > .97 ? 'Пик напряжения' : way > 0 ? 'Напрягаем' : 'Отпускаем') : S.p > .985 ? (E.low ? 'Вверху' : 'Конечная точка') : S.p < .015 ? (E.low ? 'Внизу' : 'Старт') : way > 0 ? 'Усилие' : 'Возврат';
       if (dirty) { applyPose(poseAt(S.p), S.p); } else { for (let h = 0; h < 2; h++) if (!h || A.path[0].P[1] !== A.path[0].P[0]) { const i = A.path.findIndex(s => !s.tx || !s.tx[h]); if (i >= 0) { keyShape(A, i, h); break; } } }
     } else if (held && held.k != 'kF' && pull(dt), dirty) {
       const st = A.freeState(S.F); applyPose(st); if (calc) { calc = false; const fx = A.fx || effort(st), two = st.P[1] === st.P[0], a = arrow.visible ? A.solve(S.F, fx, toT([0, -1, 0], st.root.lean)) : A.solve({ ...S.F, kg: 0 }, { ...effort(st), mag: 0 }, toT([0, -1, 0], st.root.lean)); for (let i = 0; i < NM; i++) { want[i] = a[i]; want2[i] = two ? a[i] : 0; } }
     }
-    let mv = 0; const k = calm ? 1 : Math.min(1, dt * 11); for (let i = 0; i < NM; i++) { const d = want[i] - act[i], d2 = want2[i] - act2[i]; act[i] += d * k; act2[i] += d2 * k; mv = Math.max(mv, Math.abs(d), Math.abs(d2)); A.UH[0].uAct.value[i] = act[i]; A.UH[1].uAct.value[i] = act2[i]; } if (mv > .004) dirty = true; pump(t, dt, adv); swell(t);
+    let mv = 0; const k = calm ? 1 : Math.min(1, dt * 11); for (let i = 0; i < NM; i++) { const d = want[i] - act[i], d2 = want2[i] - act2[i]; act[i] += d * k; act2[i] += d2 * k; mv = Math.max(mv, Math.abs(d), Math.abs(d2)); A.UH[0].uAct.value[i] = act[i]; A.UH[1].uAct.value[i] = act2[i]; } if (mv > .004) dirty = true;
+    if (slide) { const u = calm ? 1 : clamp((t - slide.s) / 340, 0, 1); cover = lerp(slide.a, slide.b, 1 - Math.pow(1 - u, 3)); if (u >= 1) slide = null; under(); }
     if (fly) { const u = ease((t - fly.s) / 700); const a = fly.p0.clone().sub(fly.t0), b = fly.p.clone().sub(fly.t), sa = new T3.Spherical().setFromVector3(a), sb = new T3.Spherical().setFromVector3(b); let dth = sb.theta - sa.theta; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI; ctl.target.lerpVectors(fly.t0, fly.t, u); cam.position.setFromSpherical(new T3.Spherical(lerp(sa.radius, sb.radius, u), lerp(sa.phi, sb.phi, u), sa.theta + dth * u)).add(ctl.target); if (u >= 1) fly = null; dirty = true; }
     track(); if (press1) nudge(press1, dt * 4); fence(); ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
-    const was = idAt; if (small.matches && scrollY > el.clientHeight - 60) { idAt = t; return; } pack(); scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
+    const was = idAt; pack(); scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
   }
-  // телефон: на сцене остаются ползунок движения, «играть» и выбор упражнения, остальное переезжает в лист под сценой
+  // телефон: на сцене остаются ползунок движения, «играть» и выбор упражнения, остальное переезжает в лист настроек
   function dock() {
-    const s = small.matches; if (s) { $('go').before($('scrub')); $('go').after($('pickr')); $('s0').append($('phase'), $('spd'), $('pump')); $('s1').append($('color'), $('layer'), $('mass')); $('s2').append($('viewbar'), $('pad')); }
-    else { $('ex').prepend($('pickr')); $('go').after($('phase'), $('scrub'), $('spd')); $('opts').prepend($('color'), $('layer'), $('mass'), $('pump')); $('dock').before($('viewbar'), $('pad')); }
-    R.domElement.style.touchAction = s ? 'pan-y' : 'none'; // вбок — вращение, по вертикали — прокрутка к настройкам
+    const s = small.matches; if (s) { $('go').before($('scrub')); $('go').after($('pickr')); $('s0').append($('phase'), $('spd')); $('s1').append($('color'), $('layer'), $('mass')); $('s2').append($('viewbar'), $('pad')); }
+    else { $('ex').prepend($('pickr')); $('go').after($('phase'), $('scrub'), $('spd')); $('opts').prepend($('color'), $('layer'), $('mass')); $('dock').before($('viewbar'), $('pad')); }
   }
-  dock(); small.addEventListener('change', dock);
-  let going = 0; const HALF = .56, sheet = f => { if (!small.matches) return; going = performance.now() + 900; scrollTo({ top: Math.round(el.clientHeight * f), behavior: calm ? 'auto' : 'smooth' }); };
-  function under() { // лист закрывает низ сцены: фигура целиком ужимается в оставшуюся часть
-    const W = el.clientWidth, H = el.clientHeight, s = small.matches ? clamp(scrollY, 0, H * .62) : 0; if (s == cover && (s > 0) == !!(cam.view && cam.view.enabled)) return; cover = s; $('grip').setAttribute('aria-label', s > 40 ? 'Закрыть настройки' : 'Открыть настройки');
-    if (!s) cam.clearViewOffset(); else { const k = (H - s) / H, w = W / k, h = H / k; cam.setViewOffset(W, H, (W - w) / 2, H / 2 - (H - s) / 2 / k, w, h); } dirty = true;
+  dock(); small.addEventListener('change', () => { sheet(false); dock(); size(); });
+  // лист настроек: открывается нажатием на нижнюю полосу, закрывается нажатием на модель; фигура ужимается в свободную часть сцены
+  const aside = $('grip').parentNode, STRIP = 46; let opened = false, slide = null;
+  const room = () => opened ? aside.offsetHeight - STRIP : 0;
+  function sheet(v) {
+    v = v && small.matches; if (v == opened) return; opened = v; if (v) aside.scrollTop = 0; aside.classList.toggle('open', v); $('grip').setAttribute('aria-expanded', v);
+    slide = { s: performance.now(), a: cover, b: room() }; dirty = true;
   }
-  addEventListener('scroll', under, { passive: true });
-  $('grip').onclick = () => sheet(cover > 40 ? 0 : HALF); $('toEx').onclick = () => setMode('ex');
-  $('near').addEventListener('click', () => sheet(0)); $('mode').addEventListener('click', () => sheet(0)); $('pump').addEventListener('click', () => sheet(0)); $('list').addEventListener('click', () => sheet(HALF)); $('card').addEventListener('click', e => e.target.dataset.a && sheet(0));
-  { // один палец: вбок — вращение, по вертикали — лист; два пальца — всегда камера
-    let g = null, touch = 0, wait = 0, y0 = 0, dir = 0; const c = R.domElement, end = e => { touch = e.touches.length; if (!touch) { if (g && g.open) sheet(HALF); g = null; settle(); } };
-    el.addEventListener('pointerdown', e => { if (e.pointerType != 'touch' || !small.matches || e.target != c) return; if (e.isPrimary) g = { x: e.clientX, y: e.clientY, way: 0, top: scrollY < 2 }; else if (g) g.way = 1; }, true);
-    el.addEventListener('pointermove', e => { // пока направление неясно, вращение жеста не видит
-      if (e.pointerType != 'touch' || !g || e.target != c) return; const x = Math.abs(e.clientX - g.x), y = e.clientY - g.y; if (!g.way && Math.hypot(x, y) > 8) g.way = x > Math.abs(y) ? 1 : 2;
-      if (g.way != 1) e.stopPropagation();
-    }, true);
-    c.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
-    c.addEventListener('touchmove', e => { if (g && g.top && g.way != 1 && e.touches.length == 1) { const y = e.touches[0].clientY - g.y; g.open = y > 60 && y > Math.abs(e.touches[0].clientX - g.x) * 1.5; } }, { passive: true }); // палец вниз с самого верха тоже открывает лист
-    addEventListener('touchstart', e => { touch = e.touches.length; going = 0; }, { passive: true }); addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', end, { passive: true });
-    // лист не застревает чуть приоткрытым: доезжает туда, куда его вели
-    const settle = () => { clearTimeout(wait); wait = setTimeout(() => { if (performance.now() < going) return settle(); const y = scrollY, H = el.clientHeight; if (small.matches && !touch && y > 1 && y < H * (HALF - .06)) sheet(dir > 0 && y > 24 ? HALF : 0); }, 130); };
-    addEventListener('scroll', () => { const y = scrollY; if (y != y0) dir = y - y0; y0 = y; settle(); }, { passive: true });
+  const sheetTop = () => small.matches && aside.scrollTo({ top: 0, behavior: calm ? 'auto' : 'smooth' });
+  function under() {
+    const W = el.clientWidth, H = el.clientHeight, s = cover; dirty = true;
+    if (!s) cam.clearViewOffset(); else { const k = (H - s) / H, w = W / k, h = H / k; cam.setViewOffset(W, H, (W - w) / 2, H / 2 - (H - s) / 2 / k, w, h); }
   }
-  const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; cam.clearViewOffset(); cover = 0; under(); dirty = true; };
+  $('grip').onclick = () => sheet(!opened); $('toEx').onclick = () => setMode('ex');
+  for (const k of ['near', 'mode']) $(k).addEventListener('click', () => sheet(false));
+  for (const k of ['list', 'labels']) $(k).addEventListener('click', sheetTop);
+  $('card').addEventListener('click', e => e.target.dataset.a && sheet(false));
+  addEventListener('keydown', e => { if (e.key == 'Escape') sheet(false); });
+  const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; slide = null; cover = room(); under(); };
   size(); const mode0 = S.mode; enter(true); if (mode0 == 'ex') rewind();
   const ro = new ResizeObserver(() => { size(); if (vw && !mine) setView(vw, true); }); ro.observe(el);
   $('wait').hidden = true; requestAnimationFrame(step);
-  who(); other(); pumpUI();
+  who(); other();
   window.claude?.hot?.snapshot(() => { const { F, ...o } = S; return o; });
-  window.__app = { S, get parts() { return parts; }, bodies, setBody, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, look, bodyAt, focus, get held() { return held; }, get spot() { return spot; }, get mine() { return mine; }, rewind, PU, pumpStart, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
+  window.__app = { S, get parts() { return parts; }, bodies, setBody, world, props, pose() { S.mode == 'ex' ? applyPose(poseAt(S.p), S.p) : applyPose(A.freeState(S.F)); }, setPart, setEx, setMode, setView, paint, pick, syncFree, setOwn, fullB, look, bodyAt, focus, get held() { return held; }, get spot() { return spot; }, get mine() { return mine; }, rewind, sheet, get opened() { return opened; }, get cover() { return cover; }, get A() { return A; }, get X() { return X; }, poseAt, get frames() { return frames; }, el, cam, ctl, size, frame() { dirty = true; } };
 }
 const start = d => boot(d).catch(e => { console.error(e); const w = $('waitT'); $('wait').hidden = false; if (w) w.parentNode.textContent = 'Модель не запустилась. Нужен браузер с WebGL 2: обновите его или откройте страницу на другом устройстве.'; });
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
