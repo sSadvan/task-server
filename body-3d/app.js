@@ -1,11 +1,12 @@
 {
 // Общее ядро страницы: сцена, материалы, проигрывание, панель. Верх и низ тела описаны в upper/part.js и lower/part.js.
 const $ = id => document.getElementById(id), { clamp, lerp, sst, qrot, qinv, qax, app, add, sub, mul, dot, len, norm } = Kin, T3 = THREE;
-const small = matchMedia('(max-width:820px)'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CFG = window.PARTS, NAMES = ['upper', 'lower'], NS = 24;
+const small = matchMedia('(max-width:820px),(max-height:500px) and (pointer:coarse)'), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, CFG = window.PARTS, NAMES = ['upper', 'lower'], NS = 24;
 const S = window.S = { body: 'm', part: 'upper', mode: 'ex', ex: { upper: 'lateral', lower: 'squat' }, play: !calm, spd: 1, p: 0, color: 'work', layer: 'all', mass: 45, full: false, sel: null, hide: [], free: { upper: { ...CFG.upper.free }, lower: { ...CFG.lower.free } }, get F() { return this.free[this.part]; } };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src)); document.head.append(s); });
 
 async function boot(saved) {
+  if (small.matches) S.full = true; // на телефоне сначала видно всё тело
   if (saved && saved.free && saved.free.upper) for (const k of ['body', 'part', 'mode', 'ex', 'play', 'spd', 'p', 'color', 'layer', 'mass', 'full', 'free']) if (k in saved) S[k] = saved[k];
   const hash = location.hash.slice(1).split('-'); if (hash[0] == 'w') { S.body = 'f'; hash.shift(); } else if (NAMES.includes(hash[0])) S.body = 'm'; const hid = hash.slice(1).join('-'); if (NAMES.includes(hash[0])) { S.part = hash[0]; if (DATA[S.part].EX.some(e => e.id == hid)) { S.ex[S.part] = hid; S.mode = 'ex'; } }
 
@@ -13,7 +14,7 @@ async function boot(saved) {
   const el = $('stage'), R = new T3.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   R.outputEncoding = T3.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor(0, 0); el.prepend(R.domElement);
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(30, 1, .5, 120), ctl = new T3.OrbitControls(cam, R.domElement);
-  ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 2.2; ctl.maxDistance = 58; ctl.screenSpacePanning = true;
+  ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 2.2; ctl.maxDistance = small.matches ? 76 : 58; ctl.screenSpacePanning = true;
   scene.add(new T3.HemisphereLight(0xd8ecea, 0x142c2c, .34), cam);
   const light = (c, i, x, y, z) => { const l = new T3.DirectionalLight(c, i); l.position.set(x, y, z); cam.add(l, l.target); l.target.position.set(0, 0, -20); return l; };
   const keyL = light(0xfff1e0, .98, -9, 13, 1); light(0xa9d8e8, .2, 14, 0, -6); const rim = light(0xd8fff6, .5, 6, 10, -44); rim.target.position.set(0, 0, -18);
@@ -244,12 +245,12 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   let fly = null, vw, fd = 24; const HI = Math.tan(15 * Kin.D) * 2;
   const stNow = () => S.mode == 'ex' && A.path ? poseAt(S.p) : A.freeState(S.F);
   function aim(az = 0) { // вписывает нужную часть тела между верхом сцены и нижней панелью
-    const H = R.domElement.clientHeight || 700, top = small.matches ? 96 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 10 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
-    if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? .5 : .3), c[2]); }
+    const H = R.domElement.clientHeight || 700, top = small.matches ? 14 : S.full ? 112 : 14, use = Math.max(.4, (H - $('dock').offsetHeight - (small.matches ? 10 : 22) - top) / H), sh = d => ((1 - use) / 2 - top / H) * HI * d;
+    if (!S.full && A.aim) { const c = app(rootX(stNow().root), A.aim(stNow())).map(v => v / 100); fd = clamp(A.dist() / Math.min(1, cam.aspect * 1.02), 15, small.matches ? 43 : 36) * (S.mode == 'ex' && A.E.z || 1); return new T3.Vector3(0, c[1] - (small.matches ? sh(fd) : .3), c[2]); }
     let b; if (S.full) { const pts = [], add1 = st => { const r = rootX(st.root), low = parts.lower; for (const p of [[0, 1730, 50], [-170, 1390, 27], [170, 1390, 27], [-140, 900, 0], [140, 900, 0]]) pts.push(app(r, p)); if (A.name == 'upper') for (const m of [1, -1]) { const p = A.rig.app(A.rig.solve(st.P[0])[6], A.J.GR); pts.push(app(r, [p[0] * m, p[1], p[2]])); if (A.name == 'upper' && low) { const x = low.rig.solve(A.legs(st, low)); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = low.rig.app(x[k], low.J[j]); pts.push(app(r, p), app(r, [-p[0], p[1], p[2]])); } } } else st.P.forEach((P, i) => { const x = A.rig.solve(P); for (const [k, j] of [[4, 'BA'], [4, 'HE'], [1, 'KN']]) { const p = A.rig.app(x[k], A.J[j]); pts.push(app(r, [i ? -p[0] : p[0], p[1], p[2]])); } }); };
-      if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|front|hands|hip)$/.test(eq) ? 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
+      if (S.mode == 'ex') [0, .5, 1].forEach(p => add1(poseAt(p))); else add1(stNow()); const g = (i, f) => Math.min(...pts.map(p => p[i] * f)) * f, z0 = g(2, 1), z1 = g(2, -1); const eq = S.mode == 'ex' && A.E.eq || '', wide = /^(bar|back|front|hands|hip)$/.test(eq) ? small.matches ? 380 : 800 : 0; if (wide) for (const s of [-1, 1]) pts.push([s * wide, pts.at(-1)[1], pts.at(-1)[2]]);
       const zc = (z0 + z1) / 2, hw = Math.max(...pts.map(p => Math.abs(p[0] * Math.cos(az) - (p[2] - zc) * Math.sin(az)))); b = [Math.min(0, g(1, 1)), g(1, -1) + 60, hw + 150, zc]; } else b = A.box();
-    fd = clamp(Math.max((b[1] - b[0]) / 100 / HI / use, b[2] / 50 / HI / cam.aspect) + (b[2] > 400 ? 2 : 1), 12, 58); return new T3.Vector3(0, (b[0] + b[1]) / 200 - sh(fd), b[3] / 100);
+    fd = clamp(Math.max((b[1] - b[0]) / 100 / HI / use, b[2] / 50 / HI / cam.aspect) + (b[2] > 400 ? 2 : 1), 12, small.matches ? 72 : 58); return new T3.Vector3(0, (b[0] + b[1]) / 200 - sh(fd), b[3] / 100);
   }
   function setView(k, now) {
     vw = k; mine = false; spot = null; const [, az, up] = VW[k], a = az * Kin.D, ln = stNow().root.lean, e = A.camUp(k, ln, up) * Kin.D, t = aim(a);
@@ -258,9 +259,10 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     press('views', k); dirty = true;
   }
   const eyeC = new T3.PerspectiveCamera();
+  let cover = 0; // сколько пикселей сцены снизу закрывает выдвинутый лист (телефон)
   function keepIn() { // после движения отодвигает камеру, чтобы рука или нога со стрелкой не ушли за край сцены; ракурс не меняется
     if (S.mode != 'free' || !X || fly || mine || held) return; const W = el.clientWidth, H = el.clientHeight, rx = rootX(cur.root), pts = [app(rx, A.pts.kE(X)), app(rx, A.pts.kW(X))]; if (arrow.visible) pts.push(A.tip);
-    const L = 34, Rr = W - (small.matches ? 72 : 88), Tp = small.matches ? 112 : 132, B = H - $('dock').offsetHeight - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
+    const L = 34, Rr = W - (small.matches ? 34 : 88), Tp = small.matches ? 34 : 132, B = H - Math.max(cover, $('dock').offsetHeight + (small.matches ? 48 : 0)) - 44, body = ctl.target.clone(), dir = cam.position.clone().sub(ctl.target), rt = V([1, 0, 0]).applyQuaternion(cam.quaternion), up = V([0, 1, 0]).applyQuaternion(cam.quaternion), q = new T3.Vector3();
     eyeC.copy(cam); let t = body.clone();
     for (let i = 0; i < 24; i++) {
       const k = 1 + i * .05, D = dir.length() * k, u = D * HI / H; t.copy(body);
@@ -381,7 +383,7 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
   const toLoad = (F, k) => { if (A.kg0 && F.kg == A.kg0(F.load)) F.kg = A.kg0(k); F.load = k; };
   function setMode(m) {
     if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = A.held('kW'); F.inv = 0; toLoad(F, A.enter(A.E)); if (A.flat) A.flat(F); }
-    const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = $('pump').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
+    const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = $('pump').hidden = m != 'ex'; $('toEx').hidden = m == 'ex'; $('mvT').hidden = $('s0').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
     tail = null; syncFree(); buildList(); if (was != m && vw && !near) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
   }
   $('mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
@@ -446,18 +448,18 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     const max = small.matches ? 4 : 7, on = Object.entries(lab).filter(([, l]) => l.on).sort((a, b) => b[1].s - a[1].s).slice(0, max); let svg = '';
     const host = $('labels'); for (const b of host.children) b.dataset.k && !on.some(([k]) => k == b.dataset.k) && (b.hidden = true);
     const sides = [[], []]; const cx = W / 2; for (const [k, l] of on) { l.p = scr(surf(l.a)); if (l.side === undefined || Math.abs(l.p[0] - cx) > 40) l.side = l.p[0] < cx ? 0 : 1; sides[l.side].push([k, l]); }
-    const top = small.matches ? 98 : 116, bot = H - (small.matches ? 132 : 150), gap = small.matches ? 28 : 34;
+    const top = small.matches ? 14 : 116, bot = H - (small.matches ? Math.max(cover + 34, $('dock').offsetHeight + 90) : 150), gap = small.matches ? 28 : 34;
     sides.forEach((s, sd) => {
       s.sort((a, b) => a[1].p[1] - b[1].p[1]); let y = top; const ys = s.map(([, l]) => y = Math.max(y + 0, Math.min(l.p[1] - 14, bot)) + gap).map(v => v - gap); for (let j = ys.length - 1, lim = bot; j >= 0; j--) { ys[j] = Math.min(ys[j], lim); lim = ys[j] - gap; }
       s.forEach(([k, l], j) => {
         let b = l.el; if (!b) { b = l.el = document.createElement('button'); b.dataset.k = k; b.innerHTML = (INFO[k].l || INFO[k].n) + '<i></i>'; b.onclick = () => pick(k); host.append(b); } b.hidden = false; b.lastChild.textContent = S.color == 'work' ? Math.round(act[l.i] * 100) + '%' : '';
-        const bw = b.offsetWidth, reach = small.matches ? 8 : Math.max(14, Math.min(W * .5 - 330, 90)), tx = sd ? W - bw - reach - (small.matches ? 46 : 58) : reach; l.y = l.y === undefined || calm ? ys[j] : lerp(l.y, ys[j], Math.min(1, dt * 14)); if (Math.abs(l.y - ys[j]) > .5) dirty = true;
+        const bw = b.offsetWidth, reach = small.matches ? 8 : Math.max(14, Math.min(W * .5 - 330, 90)), tx = sd ? W - bw - reach - (small.matches ? 0 : 58) : reach; l.y = l.y === undefined || calm ? ys[j] : lerp(l.y, ys[j], Math.min(1, dt * 14)); if (Math.abs(l.y - ys[j]) > .5) dirty = true;
         b.style.transform = `translate(${tx}px,${l.y}px)`; const x0 = sd ? tx : tx + bw; svg += `<path d="M${x0} ${l.y + 14}L${l.p[0]} ${l.p[1]}" stroke="#fff" stroke-opacity=".6" fill="none"/><circle cx="${l.p[0]}" cy="${l.p[1]}" r="3.5" fill="#fff"/>`;
       });
     });
     $('lines').innerHTML = svg;
     if (S.mode == 'free') {
-      const pb = $('pad'), pl = pb.offsetLeft - 26, pt = pb.offsetTop - pb.offsetHeight * .62 - 24, pe = pt + pb.offsetHeight + 48, put = (k, e) => { const y = clamp(e[1], 24, H - 24), p = [clamp(e[0], 24, y > pt && y < pe ? pl : W - 24), y]; $(k).style.transform = `translate(${p[0]}px,${p[1]}px)`; $(k).style.visibility = k != 'kF' && !held && (e[0] < -40 || e[0] > W + 40 || e[1] < -40 || e[1] > H + 40) ? 'hidden' : ''; return p; }, q = ['kE', 'kW'].map(k => put(k, scr(A.pts[k](X)))); $('kF').hidden = !arrow.visible;
+      const pb = $('pad'), pl = pb.offsetLeft - 26, pt = pb.offsetTop - pb.offsetHeight * .62 - 24, pe = pt + pb.offsetHeight + 48, put = (k, e) => { const y = clamp(e[1], 24, H - 24 - (small.matches ? Math.max(cover, 100) : 0)), p = [clamp(e[0], 24, !small.matches && y > pt && y < pe ? pl : W - 24), y]; $(k).style.transform = `translate(${p[0]}px,${p[1]}px)`; $(k).style.visibility = k != 'kF' && !held && (e[0] < -40 || e[0] > W + 40 || e[1] < -40 || e[1] > H + 40) ? 'hidden' : ''; return p; }, q = ['kE', 'kW'].map(k => put(k, scr(A.pts[k](X)))); $('kF').hidden = !arrow.visible;
       if (arrow.visible) { // жёлтая точка не прячется под красными
         let e = scrW(A.tip); const c = scrW(app(rootX(cur.root), A.fx.pt)), far = p => q.every(o => Math.hypot(p[0] - o[0], p[1] - o[1]) > 47), l = Math.hypot(e[0] - c[0], e[1] - c[1]) || 1, a = l > 8 ? [(e[0] - c[0]) / l, (e[1] - c[1]) / l] : [.7, -.7];
         const at = (n, b) => { const o = b / 180 * Math.PI, x = a[0] * Math.cos(o) - a[1] * Math.sin(o), y = a[0] * Math.sin(o) + a[1] * Math.cos(o); return [clamp(e[0] + x * n, 24, W - 24), clamp(e[1] + y * n, 24, H - 24)]; };
@@ -537,11 +539,38 @@ vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return
     let mv = 0; const k = calm ? 1 : Math.min(1, dt * 11); for (let i = 0; i < NM; i++) { const d = want[i] - act[i], d2 = want2[i] - act2[i]; act[i] += d * k; act2[i] += d2 * k; mv = Math.max(mv, Math.abs(d), Math.abs(d2)); A.UH[0].uAct.value[i] = act[i]; A.UH[1].uAct.value[i] = act2[i]; } if (mv > .004) dirty = true; pump(t, dt, adv); swell(t);
     if (fly) { const u = ease((t - fly.s) / 700); const a = fly.p0.clone().sub(fly.t0), b = fly.p.clone().sub(fly.t), sa = new T3.Spherical().setFromVector3(a), sb = new T3.Spherical().setFromVector3(b); let dth = sb.theta - sa.theta; if (dth > Math.PI) dth -= 2 * Math.PI; if (dth < -Math.PI) dth += 2 * Math.PI; ctl.target.lerpVectors(fly.t0, fly.t, u); cam.position.setFromSpherical(new T3.Spherical(lerp(sa.radius, sb.radius, u), lerp(sa.phi, sb.phi, u), sa.theta + dth * u)).add(ctl.target); if (u >= 1) fly = null; dirty = true; }
     track(); if (press1) nudge(press1, dt * 4); fence(); ctl.update(); drawRows(t); if (!dirty && (fresh || t - idAt < 150)) return; dirty = false; if (mv > .004 || fly) queueMicrotask(() => dirty = true);
-    const was = idAt; pack(); scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
+    const was = idAt; if (small.matches && scrollY > el.clientHeight - 60) { idAt = t; return; } pack(); scene.updateMatrixWorld(); R.render(scene, cam); labels(t, dt); fresh = idAt != was; frames++; // в простое кадры не рисуются
   }
-  // на телефоне слои и масса уходят со сцены в панель
-  const dock = () => { if (small.matches) $('mode').after($('layer'), $('mass')); else $('color').after($('layer'), $('mass')); }; dock(); small.addEventListener('change', dock);
-  const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); dirty = true; };
+  // телефон: на сцене остаются «играть» и выбор упражнения, остальное переезжает в лист под сценой
+  function dock() {
+    const s = small.matches; if (s) { $('go').after($('pickr')); $('s0').append($('phase'), $('scrub'), $('spd'), $('pump')); $('s1').append($('color'), $('layer'), $('mass')); $('s2').append($('viewbar'), $('pad')); }
+    else { $('ex').prepend($('pickr')); $('go').after($('phase'), $('scrub'), $('spd')); $('opts').prepend($('color'), $('layer'), $('mass'), $('pump')); $('dock').before($('viewbar'), $('pad')); }
+    R.domElement.style.touchAction = s ? 'pan-y' : 'none'; // вбок — вращение, по вертикали — прокрутка к настройкам
+  }
+  dock(); small.addEventListener('change', dock);
+  let going = 0; const HALF = .56, sheet = f => { if (!small.matches) return; going = performance.now() + 900; scrollTo({ top: Math.round(el.clientHeight * f), behavior: calm ? 'auto' : 'smooth' }); };
+  function under() { // лист закрывает низ сцены: фигура целиком ужимается в оставшуюся часть
+    const W = el.clientWidth, H = el.clientHeight, s = small.matches ? clamp(scrollY, 0, H * .62) : 0; if (s == cover && (s > 0) == !!(cam.view && cam.view.enabled)) return; cover = s; $('grip').setAttribute('aria-label', s > 40 ? 'Закрыть настройки' : 'Открыть настройки');
+    if (!s) cam.clearViewOffset(); else { const k = (H - s) / H, w = W / k, h = H / k; cam.setViewOffset(W, H, (W - w) / 2, H / 2 - (H - s) / 2 / k, w, h); } dirty = true;
+  }
+  addEventListener('scroll', under, { passive: true });
+  $('grip').onclick = () => sheet(cover > 40 ? 0 : HALF); $('toEx').onclick = () => setMode('ex');
+  $('near').addEventListener('click', () => sheet(0)); $('mode').addEventListener('click', () => sheet(0)); $('pump').addEventListener('click', () => sheet(0)); $('list').addEventListener('click', () => sheet(HALF)); $('card').addEventListener('click', e => e.target.dataset.a && sheet(0));
+  { // один палец: вбок — вращение, по вертикали — лист; два пальца — всегда камера
+    let g = null, touch = 0, wait = 0, y0 = 0, dir = 0; const c = R.domElement, end = e => { touch = e.touches.length; if (!touch) { if (g && g.open) sheet(HALF); g = null; settle(); } };
+    el.addEventListener('pointerdown', e => { if (e.pointerType != 'touch' || !small.matches || e.target != c) return; if (e.isPrimary) g = { x: e.clientX, y: e.clientY, way: 0, top: scrollY < 2 }; else if (g) g.way = 1; }, true);
+    el.addEventListener('pointermove', e => { // пока направление неясно, вращение жеста не видит
+      if (e.pointerType != 'touch' || !g || e.target != c) return; const x = Math.abs(e.clientX - g.x), y = e.clientY - g.y; if (!g.way && Math.hypot(x, y) > 8) g.way = x > Math.abs(y) ? 1 : 2;
+      if (g.way != 1) e.stopPropagation();
+    }, true);
+    c.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+    c.addEventListener('touchmove', e => { if (g && g.top && g.way != 1 && e.touches.length == 1) { const y = e.touches[0].clientY - g.y; g.open = y > 60 && y > Math.abs(e.touches[0].clientX - g.x) * 1.5; } }, { passive: true }); // палец вниз с самого верха тоже открывает лист
+    addEventListener('touchstart', e => { touch = e.touches.length; going = 0; }, { passive: true }); addEventListener('touchend', end, { passive: true }); addEventListener('touchcancel', end, { passive: true });
+    // лист не застревает чуть приоткрытым: доезжает туда, куда его вели
+    const settle = () => { clearTimeout(wait); wait = setTimeout(() => { if (performance.now() < going) return settle(); const y = scrollY, H = el.clientHeight; if (small.matches && !touch && y > 1 && y < H * (HALF - .06)) sheet(dir > 0 && y > 24 ? HALF : 0); }, 130); };
+    addEventListener('scroll', () => { const y = scrollY; if (y != y0) dir = y - y0; y0 = y; settle(); }, { passive: true });
+  }
+  const size = () => { const W = el.clientWidth, H = el.clientHeight; R.setPixelRatio(Math.min(devicePixelRatio, 2)); R.setSize(W, H); cam.aspect = W / H; cam.clearViewOffset(); cover = 0; under(); dirty = true; };
   size(); const mode0 = S.mode; enter(true); if (mode0 == 'ex') rewind();
   const ro = new ResizeObserver(() => { size(); if (vw && !mine) setView(vw, true); }); ro.observe(el);
   $('wait').hidden = true; requestAnimationFrame(step);

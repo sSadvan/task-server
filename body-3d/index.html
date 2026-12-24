@@ -78,13 +78,23 @@ summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var
 details p{margin:0 0 10px}a{color:inherit}
 [hidden]{display:none!important}
 @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 330px}.seg button{padding:0 9px}}
-@media(max-width:820px){html,body{height:auto}main{display:block;height:auto}#stage{height:min(72vh,680px);height:min(72svh,680px);position:sticky;top:0;z-index:2}
- aside{overflow:visible;border:0;padding:14px 16px 28px}#card{margin-inline:-16px;padding-inline:16px}
- h1{font-size:24px;left:16px;top:14px}#viewbar{top:50px;left:10px;right:10px;flex-wrap:nowrap;gap:4px}#views{flex:1}#views button{flex:1 1 auto;padding:0 3px;min-height:36px;font-size:11.5px;white-space:nowrap}#full{min-height:36px;padding:0 6px;font-size:11.5px;white-space:nowrap}#dock{left:10px;right:10px;bottom:10px;gap:6px}#opts{gap:6px}#key{display:none}#opts .seg{flex:1 1 auto}#opts .seg button{flex:1;min-height:36px;padding:0 6px;font-size:13px}#mass{height:36px;max-width:none}
- #pad{right:8px}#pad button{width:40px;height:40px}
- #play{padding:4px 10px 4px 5px}#go{width:40px;height:40px}#phase{width:7.4em;font-size:13px}#labels button{font-size:13px;padding:3px 6px}#stage{height:max(420px,58svh)}
- #pump,#pumpR button,#pumpT{min-height:40px;padding:0 11px;font-size:13px}
- aside #layer{margin-top:10px;background:var(--soft)}aside #layer button{flex:1;color:var(--mute)}aside #layer [aria-pressed=true]{background:var(--ink);color:var(--bg)}aside #mass{margin-top:8px;height:44px;background:var(--soft)}}
+#grip,#more,#toEx,.ph{display:none}
+/* телефон: сцена во весь экран, внизу «играть» и выбор упражнения; остальное — в листе, который выезжает поверх сцены при прокрутке */
+@media(max-width:820px),(max-height:500px) and (pointer:coarse){html,body{height:auto}html{overscroll-behavior-y:none}main{display:block;height:auto}
+ #stage{height:100vh;height:100svh;position:sticky;top:0;z-index:1;touch-action:pan-y}
+ h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ aside{position:relative;z-index:2;display:flex;flex-direction:column;overflow:visible;border:0;margin-top:-38px;padding:0 16px 28px;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -6px 24px #0004}aside>*{flex:none}
+ #grip{order:-2;display:block;height:46px;margin:0 -16px;padding-top:15px;font-size:13px;line-height:1;font-weight:600;color:var(--mute);position:relative;touch-action:pan-y}#grip i{position:absolute;left:50%;top:7px;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:var(--mute);opacity:.55}
+ #card{order:-1;margin:0 -16px 14px;padding-inline:16px}
+ #dock{left:10px;right:10px;bottom:48px;gap:6px}#opts{display:none}
+ #play{gap:8px;padding:5px;touch-action:pan-y}#go{width:48px;height:48px}#play #pickr{flex:1;display:block;margin:0}#play #prev,#play #next{display:none}#play select{height:48px;margin:0;border:0;background:#ffffff1f;color:#fff;font-size:16px;color-scheme:dark}#play select option,#play select optgroup{background:#0f3b3c;color:#fff}
+ #toEx:not([hidden]){display:block;min-height:48px;border-radius:12px;background:#062021e6;color:#fff;font-weight:600}
+ #labels button{font-size:13px;padding:3px 6px}#pump,#pumpR button,#pumpT{min-height:44px;padding:0 11px;font-size:13px}
+ #nearH span{display:none}#nearH .ph{display:inline}
+ #more{display:block}#more p{margin:16px 0 6px;font-size:14px;color:var(--mute)}#more>div{display:grid;gap:8px}
+ #s0{grid-template-columns:auto 1fr auto;align-items:center}#more #phase{width:7.6em}#more #spd,#more #pad button{background:var(--soft);border-radius:9px}#more #pump{grid-column:1/-1;min-height:48px;font-size:16px}
+ #more .seg{background:var(--soft)}#more .seg button{flex:1 1 auto;min-height:44px;padding:0 6px;color:var(--mute)}#more .seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}#more #mass{max-width:none;height:46px;background:var(--soft)}
+ #more #viewbar{position:static;display:grid;gap:8px}#more #views button{padding:0 2px;font-size:13px}#more #pad{position:static;transform:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0;background:none}#more #pad button{width:auto;height:44px}}
 #tech ol{margin:8px 0 0;padding-left:22px}#tech li{margin:0 0 6px;font-size:15px;line-height:1.45}
 </style>
 </head>
@@ -108,15 +118,18 @@ details p{margin:0 0 10px}a{color:inherit}
     <button id="pump" aria-pressed="false">Пампинг</button>
     <div id="key"><span id="k0"></span><b></b><span id="k1"></span></div>
    </div>
+   <button id="toEx" hidden>К упражнениям</button>
    <div id="play"><button id="go" aria-label="Пауза"><svg viewBox="0 0 20 20"><path/></svg></button><div id="phase"></div><input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Положение в движении"><button id="spd" aria-label="Скорость" style="font-size:14px;font-weight:600;min-width:44px;min-height:44px">1×</button></div>
   </div>
  </section>
  <aside>
+  <button id="grip" aria-label="Открыть настройки"><i></i>Настройки</button>
   <div id="body" class="seg big" role="group" aria-label="Чьё тело"></div>
   <div id="part" class="seg big" role="group" aria-label="Часть тела"></div>
   <div id="mode" class="seg" role="group" aria-label="Режим"><button data-m="ex">Упражнения</button><button data-m="free">Двигать самому</button></div>
+  <div id="more"><p id="mvT">Движение</p><div id="s0"></div><p>Цвет, слои и масса</p><div id="s1"></div><p>Ракурс</p><div id="s2"></div></div>
   <p id="nearT">Рассмотреть ближе</p><div id="near" class="seg" role="group" aria-label="Рассмотреть ближе"></div>
-  <p id="nearH">Или коснитесь места на теле дважды. Два пальца либо правая кнопка мыши двигают камеру, щипок либо колесо приближает.</p>
+  <p id="nearH"><span>Или коснитесь места на теле дважды. Два пальца либо правая кнопка мыши двигают камеру, щипок либо колесо приближает.</span><span class="ph">Или коснитесь места на теле дважды. Палец вбок вращает модель, вверх или вниз открывает и закрывает настройки. Два пальца двигают камеру, щипок приближает.</span></p>
   <div id="ex"><div id="pickr"><button id="prev" aria-label="Предыдущее">‹</button><select id="exS" aria-label="Упражнение или поза"></select><button id="next" aria-label="Следующее">›</button></div><p id="tip"></p><div id="tech" hidden></div></div>
   <div id="free" hidden></div>
   <div id="card" hidden></div>
