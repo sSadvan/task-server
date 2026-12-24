@@ -10,6 +10,8 @@ root.Fit = function (A, S, kit, keyShape) {
   const rigid = [[], [], [], [], [], [], [], []], thin = (g, n = VOX) => { const p = g.attributes.position.array, seen = new Set(), o = []; for (let i = 0; i < p.length; i += 3) { const k = Math.floor(p[i] / n) + ',' + Math.floor(p[i + 1] / n) + ',' + Math.floor(p[i + 2] / n); if (!seen.has(k)) { seen.add(k); o.push(p[i], p[i + 1], p[i + 2]); } } return o; };
   A.cfg.bones.move.forEach((n, i) => { if (n) rigid[i].push(...thin(A.bg(n))); }); rigid[0].push(...thin(A.bg(A.cfg.bones.mid))); A.cfg.bones.fixed.forEach(n => rigid[0].push(...thin(A.bg(n)))); const SK = A.skinPts || { p: [], n: [], t: [], w: [], b: [] }; // кожа второй половины тела
   const ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+  // то же заполнение провала сбоку в сгибе таза, что в шейдере app.js (flesh)
+  const crease = A.name == 'lower' ? (x, r) => { const h = Math.abs(x[1].q[0]), k = ss(.55, .75, h), a = (r[1] - 925 - 33 * k) / 34, b = (r[2] - 108 + 24 * k) / 34; return [r[0] - 17 * ss(.3, .6, h) * Math.exp(-a * a - b * b) * ss(85, 130, -r[0]), r[1], r[2]]; } : (x, r) => r;
   // поза, в которой можно спрашивать точки поверхности в мире, мм
   function pose(st, X, tex) {
     const R = kit.rootX(st.root), m = level(), c = { st, X, R, W: p => add(root.Kin.qrot(R.q, p), R.t), dir: v => root.Kin.qrot(R.q, v) }, got = {};
@@ -21,7 +23,7 @@ root.Fit = function (A, S, kit, keyShape) {
         const q = [0, 0, 0, 0], e = [0, 0, 0, 0]; for (let k = 0; k < 7; k++) { const w = k < 3 ? w0[v * 4 + k] : w1[v * 4 + k - 3]; if (w) for (let a = 0; a < 4; a++) { q[a] += w * x[k].q[a]; e[a] += w * x[k].d[a]; } } const n = 1 / Math.hypot(...q); for (let a = 0; a < 4; a++) { q[a] *= n; e[a] *= n; }
         const u = ma[v * 4 + 2] / 255, o = [0, 0, 0, 1]; if (t && A.MU[mb[v * 4 + 3]].strands[1]) { const y = u * (K - 1), k = Math.min(y | 0, K - 2), f = y - k, a = mb[v * 4], b = mb[v * 4 + 1], g = mb[v * 4 + 2] / 255; for (let i = 0; i < 4; i++) o[i] = (t[(a * K + k) * 4 + i] * (1 - f) + t[(a * K + k + 1) * 4 + i] * f) * (1 - g) + (t[(b * K + k) * 4 + i] * (1 - f) + t[(b * K + k + 1) * 4 + i] * f) * g; }
         const bul = clamp(1 / Math.sqrt(Math.max(o[3], .4)) - 1, -.22, .42) * .8 + .09 * ss(0, .32, u) * (1 - ss(.62, 1, u)), d = (ma[v * 4] * m + ma[v * 4 + 1] * bul * (1 + m)) / 4, p = [P[v * 3] + mo[v * 3] * d, P[v * 3 + 1] + mo[v * 3 + 1] * d, P[v * 3 + 2] + mo[v * 3 + 2] * d], r = root.Kin.qrot(q, p);
-        put([r[0] + 2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]) + o[0], r[1] + 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]) + o[1], r[2] + 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0]) + o[2]]);
+        put(crease(x, [r[0] + 2 * (q[3] * e[0] - e[3] * q[0] + q[1] * e[2] - q[2] * e[1]) + o[0], r[1] + 2 * (q[3] * e[1] - e[3] * q[1] + q[2] * e[0] - q[0] * e[2]) + o[1], r[2] + 2 * (q[3] * e[2] - e[3] * q[2] + q[0] * e[1] - q[1] * e[0]) + o[2]]));
       }
       return got[key] = out; };
     c.each = (segs, halves, f) => { for (const h of halves) for (const s of segs) { const p = pts(h, s); for (let i = 0; i < p.length; i += 3) f(p[i], p[i + 1], p[i + 2]); } }; return c;

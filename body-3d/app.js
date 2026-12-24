@@ -70,20 +70,20 @@ async function boot(saved) {
   })().catch(e => { delete RAW[name]; throw e; }));
   // Кожа — прозрачный манекен на той половине тела, которая не работает, и на голове. Порядок костей: корпус, плечо, предплечье с кистью, бедро, голень, стопа, пальцы.
   const skinOf = sex => bodies[sex].skin || (bodies[sex].skin = (async () => {
-    if (!(window.MODELS || {}).skin) await script('skin/model.js'); const R = await unpack('skin'), P = R.pos('p'), N = R.unit('n'), W = R.view('w'), T = R.view('t'), n = T.length, g = new T3.BufferGeometry(), [p, q] = sex == 'f' ? Kin.Female('skin', R.M).flesh(P, N, W, 7) : [P, N], bu = new Float32Array(n * 3);
-    if (sex == 'f') { const [f] = Kin.Female('skin', R.M, true).flesh(P, N, W, 7); for (let i = 0; i < n * 3; i++) bu[i] = p[i] - f[i]; }
-    const a0 = new Uint8Array(n * 4), a1 = new Uint8Array(n * 4), y0 = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let k = 0; k < 7; k++) (k < 3 ? a0 : a1)[i * 4 + (k < 3 ? k : k - 3)] = W[i * 7 + k]; y0[i * 2] = P[i * 3 + 1]; y0[i * 2 + 1] = T[i] / 4; }
+    if (!(window.MODELS || {}).skin) await script('skin/model.js'); const R = await unpack('skin'), P = R.pos('p'), N = R.unit('n'), W = R.view('w'), T = R.view('t'), n = T.length, g = new T3.BufferGeometry(), [p, q] = sex == 'f' ? Kin.Female('skin', R.M).skin(P, N, W, R.view('f'), R.view('i')) : [P, N], bu = new Float32Array(n * 3);
+    if (sex == 'f') { const [f] = Kin.Female('skin', R.M, true).skin(P, N, W, R.view('f'), R.view('i')); for (let i = 0; i < n * 3; i++) bu[i] = p[i] - f[i]; }
+    const a0 = new Uint8Array(n * 4), a1 = new Uint8Array(n * 4), y0 = new Float32Array(n * 2); for (let i = 0; i < n; i++) { for (let k = 0; k < 7; k++) (k < 3 ? a0 : a1)[i * 4 + (k < 3 ? k : k - 3)] = W[i * 7 + k]; y0[i * 2] = P[i * 3 + 1]; y0[i * 2 + 1] = T[i] / 4 * (sex == 'f' ? .6 : 1); }
     for (const [k, a, c, z] of [['position', p, 3], ['normal', q, 3], ['w0', a0, 4, true], ['w1', a1, 4, true], ['yt', y0, 2], ['bu', bu, 3]]) g.setAttribute(k, new T3.BufferAttribute(a, c, z)); g.setIndex(R.idx('i'));
-    return { g, p, bu, n: q, y: i => P[i * 3 + 1], t: i => T[i] / 4, w: i => Array.from(W.subarray(i * 7, i * 7 + 7), v => v / 255), len: n };
+    return { g, p, bu, n: q, y: i => P[i * 3 + 1], t: i => y0[i * 2 + 1], w: i => Array.from(W.subarray(i * 7, i * 7 + 7), v => v / 255), len: n };
   })().catch(e => { bodies[sex].skin = null; throw e; }));
   const skinMat = (u, pre) => { const m = new T3.MeshStandardMaterial({ transparent: true, depthWrite: !!pre, colorWrite: !pre, roughness: .62 }); m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { uPre: { value: pre ? 1 : 0 } });
     s.vertexShader = `attribute vec3 w0;attribute vec4 w1;attribute vec2 yt;attribute vec3 bu;uniform vec4 uR[7],uD[7];uniform float uMass,uUp,uLegs,uBust;varying float vF,vH,vB;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}vec4 gQ,gE;
 void prep(){gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5]+w1.w*uR[6];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5]+w1.w*uD[6];float n=1./length(gQ);gQ*=n;gE*=n;}
-` + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', `vec3 sp=position+normal*yt.y*max(uMass,0.)-bu*(1.-uBust);vec3 transformed=qr(gQ,sp)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz));float arm=smoothstep(.15,.6,w0.y+w0.z);float bk=smoothstep(14.,34.,length(bu));vH=uUp*step(1400.,yt.x);vB=uUp*bk*(1.-vH);
+` + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', `vec3 sp=position+normal*yt.y*max(uMass,0.)-bu*(1.-uBust);vec3 transformed=qr(gQ,sp)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz));float arm=smoothstep(.15,.6,w0.y+w0.z);float bk=smoothstep(6.,36.,length(bu));vH=uUp*step(1400.,yt.x);vB=uUp*bk*(1.-vH);
  vF=uUp>.5?max((1.-smoothstep(900.,1010.,yt.x))*(1.-step(.01,w0.y+w0.z))*uLegs,max(bk,smoothstep(1462.,1530.,yt.x))):max(smoothstep(985.,1090.,yt.x),arm);`).replace('#include <project_vertex>', '#include <project_vertex>\nif(vB>0.){vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+.22*vB,1.);gl_Position.z=q.z/q.w*gl_Position.w;}');
-    s.fragmentShader = 'varying float vF,vH,vB;uniform float uPre;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(vF<(uPre>.5?.08+.84*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))):.01))discard;').replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.95,.66,.52);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),1.9);diffuseColor.a=(mix(.26,.32,vH)+vB*.14+fr*.5)*vF;outgoingLight=max(outgoingLight,vec3(.20,.25,.23));\n#include <output_fragment>');
+    s.fragmentShader = 'varying float vF,vH,vB;uniform float uPre;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(uPre>.5&&vB>.001)discard;if(vF<(uPre>.5?.08+.84*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))):.01))discard;').replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.95,.66,.52);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),1.9);diffuseColor.a=(mix(.26,.32,vH)-vB*.1+fr*mix(.5,.42,vB))*vF;outgoingLight=max(outgoingLight,vec3(.20,.25,.23));\n#include <output_fragment>');
   }; m.customProgramCacheKey = () => 'skin' + (pre ? 1 : 0); return m; };
   const dualQ = (X, un) => { let p0 = null; X.forEach((x, i) => { let q = x.q; const p = i == 2 || i > 3 ? p0 : X[0].q; if (p && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3] < 0) q = q.map(v => -v); p0 = q; const d = Kin.qm([...x.t, 0], q); un.uR.value[i].fromArray(q); un.uD.value[i].set(d[0] / 2, d[1] / 2, d[2] / 2, d[3] / 2); }); };
   async function build(name, sex) {
@@ -107,7 +107,8 @@ vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
  float bulge=clamp(1./sqrt(max(o.a,.4))-1.,-.22,.42)*.8+act*.13*belly;
  p+=mo*(ma.x*63.75*uMass+ma.y*63.75*bulge*(1.+uMass));
  vS=ms*.02;vA=act;vTn=ma.w;vM=float(gI);vTt=t;
- return qr(gQ,p)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz))+o.xyz;}
+ vec3 r=qr(gQ,p)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz))+o.xyz;${name == 'lower' ? '\n {float h=abs(uR[1].x);vec2 d=(r.yz-mix(vec2(925.,108.),vec2(958.,84.),smoothstep(.55,.75,h)))/34.;r.x-=17.*smoothstep(.3,.6,h)*exp(-dot(d,d))*smoothstep(-85.,-130.,r.x);} // провал сбоку в сгибе таза' : ''}
+ return r;}
 `;
   const KILL = `{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+uBias[gI],1.);gl_Position.z=q.z/q.w*gl_Position.w;}if(abs(uVis[gI]-(uPass>.5?.5:1.))>.1)gl_Position=vec4(2.,2.,2.,1.);`;
     const patch = (m, pass, frag, h) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UH[h], { uPass: { value: pass } }); s.vertexShader = VS + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', (m.isMeshDepthMaterial || m.isMeshBasicMaterial ? 'prep();' : '') + 'vec3 transformed=flesh(position);').replace('#include <project_vertex>', '#include <project_vertex>\n' + (m.isMeshDepthMaterial ? KILL.replace('uBias[gI]', cfg.core == 'solid' ? `(gI==${IX.core}?-.3:0.)` : '0.') : KILL)); if (frag) s.fragmentShader = frag(s.fragmentShader); }; m.customProgramCacheKey = () => name + m.type + pass; return m; };
@@ -131,7 +132,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const idMat = h => patch(new T3.MeshBasicMaterial({ side: T3.DoubleSide }), 0, f => 'varying float vM;\n' + f.replace('#include <output_fragment>', 'gl_FragColor=vec4((vM+1.)/255.,0.,0.,1.);'), h);
 
     const mg = new T3.BufferGeometry(), skin = (g, [p, n]) => { g.setAttribute('position', new T3.BufferAttribute(p, 3)); g.setAttribute('normal', new T3.BufferAttribute(n, 3)); return g; };
-    skin(mg, fem ? fem.flesh(pos('mp'), unit('mn'), w, SG) : [pos('mp'), unit('mn')]); const mpos = mg.attributes.position.array; for (const k in keep) mg.setAttribute(k, keep[k]); mg.setIndex(idx('mi'));
+    skin(mg, fem ? fem.flesh(pos('mp'), unit('mn'), w, SG, name == 'lower' && view('mb')) : [pos('mp'), unit('mn')]); const mpos = mg.attributes.position.array; for (const k in keep) mg.setAttribute(k, keep[k]); mg.setIndex(idx('mi'));
     const bgs = {}, bg = n => { if (bgs[n]) return bgs[n]; const P = pos('b' + n + 'p'), Q = unit('b' + n + 'n'), g = skin(new T3.BufferGeometry(), fem ? fem.bone(n, P, Q) : [P, Q]); g.setIndex(idx('b' + n + 'i')); return bgs[n] = g; };
     // голова в режиме «Верх» — полупрозрачный череп под кожей; в слое «Скелет» он снова обычный
     const skull = [], bone = (n, m, p) => {

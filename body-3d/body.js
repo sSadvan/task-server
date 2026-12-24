@@ -4,7 +4,7 @@
 // мышцы верха тела −40 %, ног −33 % (Janssen и соавт., 2000). Рост и длина рук и ног оставлены мужскими, чтобы сравнивать упражнения на одних снарядах.
 (function (root) {
 'use strict';
-const { D, add, sub, mul, dot, norm, clamp, sst, qax, qrot, qfromto } = root.Kin;
+const { D, add, sub, mul, dot, cross, norm, clamp, sst, qax, qrot, qfromto } = root.Kin;
 // плавная кривая без выбросов по точкам [y, значение]
 function curve(pts) {
   const n = pts.length, x = pts.map(p => p[0]), y = pts.map(p => p[1]), d = [], m = [];
@@ -19,9 +19,11 @@ const ZC = curve([[800, 48.4], [900, 48.4], [1090, 40], [1272, 34], [1400, 22], 
 const DY = curve([[860, 0], [960, -8], [1010, -11], [1100, -4], [1180, 0], [1540, 0], [1710, -8]]); // крылья таза ниже, поясница длиннее
 const trunk = p => { const y = p[1], c = ZC(y); return [p[0] * SX(y), y + DY(y), c + (p[2] - c) * SZ(y)]; };
 // мягкий контур груди на силуэте кожи, без подробностей: снизу круче, сверху полого
-const BUST = 50, bust = p => { const x = (p[0] + 70) / 68, y = (p[1] - 1256) / (p[1] < 1256 ? 68 : 112), r = 1 - x * x - y * y; if (r <= 0 || p[2] < 60) return p; const k = Math.pow(r, .85) * sst(p[2], 60, 110); return [p[0] - 5 * k, p[1] - 9 * k, p[2] + BUST * k]; };
+const BUST = 46, bust = p => { const x = (p[0] + 72) / 80, y = (p[1] - 1252) / (p[1] < 1252 ? 84 : 140), r = 1 - Math.hypot(x, y); if (r <= 0) return p; const k = sst(r, 0, .88) * sst(p[2], 30, 120); return [p[0] - 5 * k * sst(-p[0], 0, 40), p[1] - 9 * k, p[2] + BUST * k]; };
 // ягодицы: выпуклость собрана в круглую форму; p — точка мужского атласа, o — уже перестроенная
 const seat = (p, o) => { if (p[2] > 10 || p[1] < 740 || p[1] > 1010) return o; const x = (p[0] + 72) / 50, y = (p[1] - 880) / 56, k = Math.exp(-x * x - y * y) * (1 - sst(p[2], -40, 10)); return [o[0], o[1], o[2] - ROUND * k]; }, ROUND = 9;
+// нижний наружный угол большой ягодичной приподнят и уходит вглубь бедра: видимый край идёт дугой, а не клином
+const hem = p => { if (p[1] > 840 || p[0] > -50) return p; const u = sst(-p[0], 50, 104), s = 1 - .22 * u, t = u * sst(840 - p[1], 25, 115); return [p[0] + 10 * t, 840 - (840 - p[1]) * s, p[2] + 46 * t]; };
 // сегмент: ось a–b переходит в a2–b2, толщина вокруг оси меняется от k0 до k1
 function limb(a, b, a2, b2, k0, k1) {
   const u = norm(sub(b, a)), l = Math.hypot(...sub(b, a)), u2 = norm(sub(b2, a2)), s = Math.hypot(...sub(b2, a2)) / l, q = qfromto(u, u2);
@@ -53,12 +55,12 @@ root.Kin.Female = function (name, M, flat) { // flat — силуэт без г�
   const half = qax([0, 0, 1], -CARRY / 2 * D); if (J.EA) J.EA = qrot(half, J0.EA); if (J.GA) J.GA = qrot(m.qc, J0.GA);
   const point = (p, w) => { let s = 0; for (const v of w) s += v; let x = 0, y = 0, z = 0; for (let i = 0; i < w.length; i++) if (w[i]) { const q = seg[i](p), k = w[i] / s; x += q[0] * k; y += q[1] * k; z += q[2] * k; } return [x, y, z]; };
   // точки и нормали поверхности; веса — либо сегмент целиком, либо таблица w по n на точку
-  function warp(P, N, w, n) {
-    const f = typeof w == 'number' ? seg[w] : typeof w == 'string' ? m[w] : null, W = f ? null : new Array(n), F = f || (name == 'upper' ? p => point(p, W) : p => seat(p, point(p, W))), E = 2, p = [0, 0, 0];
+  function warp(P, N, w, n, pre) { // pre(i) — своя правка точек отдельных мышц до перестройки
+    const f = typeof w == 'number' ? seg[w] : typeof w == 'string' ? m[w] : null, W = f ? null : new Array(n), F = f || (name == 'lower' ? p => seat(p, point(p, W)) : p => point(p, W)), E = 2, p = [0, 0, 0];
     const O = new Float32Array(P.length), Q = new Float32Array(N.length);
     for (let i = 0; i < P.length; i += 3) {
       if (!f) for (let k = 0; k < n; k++) W[k] = w[i / 3 * n + k];
-      p[0] = P[i]; p[1] = P[i + 1]; p[2] = P[i + 2]; const o = F(p), a = F([p[0] + E, p[1], p[2]]), b = F([p[0], p[1] + E, p[2]]), c = F([p[0], p[1], p[2] + E]);
+      p[0] = P[i]; p[1] = P[i + 1]; p[2] = P[i + 2]; const h = pre && pre(i / 3); if (h) { const q = h(p); p[0] = q[0]; p[1] = q[1]; p[2] = q[2]; } const o = F(p), a = F([p[0] + E, p[1], p[2]]), b = F([p[0], p[1] + E, p[2]]), c = F([p[0], p[1], p[2] + E]);
       O[i] = o[0]; O[i + 1] = o[1]; O[i + 2] = o[2];
       const ax = a[0] - o[0], ay = a[1] - o[1], az = a[2] - o[2], bx = b[0] - o[0], by = b[1] - o[1], bz = b[2] - o[2], cx = c[0] - o[0], cy = c[1] - o[1], cz = c[2] - o[2], nx = N[i], ny = N[i + 1], nz = N[i + 2];
       const x = nx * (by * cz - bz * cy) + ny * (cy * az - cz * ay) + nz * (ay * bz - az * by), y = nx * (bz * cx - bx * cz) + ny * (cz * ax - cx * az) + nz * (az * bx - ax * bz), z = nx * (bx * cy - by * cx) + ny * (cx * ay - cy * ax) + nz * (ax * by - ay * bx), l = Math.hypot(x, y, z) || 1;
@@ -69,6 +71,13 @@ root.Kin.Female = function (name, M, flat) { // flat — силуэт без г�
   const o = { ...M, base: J0, joints: J, strands: (M.strands || []).map(s => ({ ...s, p: s.p.map((p, i) => point(p, s.w[i])) })) };
   if (M.ell) { const [y, z, a, b, c, t] = M.ell; o.ell = [y + DY(y), ZC(y) + (z - ZC(y)) * SZ(y), a * SX(y), b, c * SZ(y), t]; }
   o.rom = ROM[name]; o.str = name == 'upper' ? .62 : .7; o.bw = .78; // сила и вес тела относительно мужских
-  return { M: o, put: (i, p) => seg[i](p), bone: (n, P, N) => warp(P, N, BONE[name][n], 0), flesh: (P, N, w, n) => warp(P, N, w, n) };
+  return { M: o, put: (i, p) => seg[i](p), bone: (n, P, N) => warp(P, N, BONE[name][n], 0), flesh: (P, N, w, n, mb) => { const g = mb && M.muscles.map(m => /^gmax/.test(m.key)); return warp(P, N, w, n, g && (v => g[mb[v * 4 + 3]] && hem)); },
+    // кожа: у женщины своя форма (D — сдвиг точек в четвертях мм), нормали считаются заново по граням
+    skin(P, N, w, D, I) {
+      const S = P.map((v, i) => v + D[i] / 4), [O] = warp(S, N, w, 7), Q = new Float32Array(O.length), a = [0, 0, 0], b = [0, 0, 0];
+      for (let t = 0; t < I.length; t += 3) { const i = I[t] * 3, j = I[t + 1] * 3, k = I[t + 2] * 3; for (let c = 0; c < 3; c++) { a[c] = O[j + c] - O[i + c]; b[c] = O[k + c] - O[i + c]; } const n = cross(a, b); for (const v of [i, j, k]) for (let c = 0; c < 3; c++) Q[v + c] += n[c]; }
+      for (let i = 0; i < Q.length; i += 3) { if (P[i] > -1e-6) Q[i] = 0; const l = Math.hypot(Q[i], Q[i + 1], Q[i + 2]) || 1; for (let c = 0; c < 3; c++) Q[i + c] /= l; }
+      return [O, Q];
+    } };
 };
 })(typeof window == 'undefined' ? globalThis : window);
