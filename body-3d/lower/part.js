@@ -170,7 +170,7 @@
         if (g.hinge) return leg.hinge(F, ray(false), dt);
         const G = leg.pull(g, F, ray(false), dt); if (mode(F) == 'plate') G.df = clamp(g.F0.df + G.kf - g.F0.kf - G.hf + g.F0.hf, -45, 30); return G; // платформа не поворачивается, стопа стоит на ней ровно
       },
-      flat, preset: k => PRE[k], enter: e => ({ squat: 'two', rdl: 'two', thrust: 'two', lunge: 'two', sumo: 'two', press: 'plate', legext: 'legx', curls: 'legc', abdc: 'inn', kick: 'front', calf: 'toes', calfs: 'toes', 'p-quad': 'two', 'p-back': 'toes', frontsq: 'two', goblet: 'two', bulgar: 'two', pullthru: 'two', dead: 'two', goodm: 'two', plie: 'two', bridge1: 'two', stepup: 'one', slrdl: 'one', sissy: 'toes', donkey: 'toes', calf1: 'toes', hack: 'plate', pressH: 'plate', calfp: 'plate', curl1: 'front', addc: 'out', kneeup: 'back' })[e.id] || 'auto'
+      flat, preset: k => PRE[k], kg0: k => ({ inn: 8, out: 8, front: 8, back: 8, down: 8, auto: 8, plate: 100 })[k] || 20, enter: e => ({ squat: 'two', rdl: 'two', thrust: 'two', lunge: 'two', sumo: 'two', press: 'plate', legext: 'legx', curls: 'legc', abdc: 'inn', kick: 'front', calf: 'toes', calfs: 'toes', 'p-quad': 'two', 'p-back': 'toes', frontsq: 'two', goblet: 'two', bulgar: 'two', pullthru: 'two', dead: 'two', goodm: 'two', plie: 'two', bridge1: 'two', stepup: 'one', slrdl: 'one', sissy: 'toes', donkey: 'toes', calf1: 'toes', hack: 'plate', pressH: 'plate', calfp: 'plate', curl1: 'front', addc: 'out', kneeup: 'back' })[e.id] || 'auto'
     };
     function flat(F) { if (!stance(F)) F.inv = 0; else F.df = clamp(F.lean - F.hf + F.kf - (mode(F) == 'toes' ? 34 : 0), -45, 30); return F; } // в опоре стопа сама остаётся ровной
   }

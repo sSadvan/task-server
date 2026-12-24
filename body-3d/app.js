@@ -14,10 +14,10 @@ async function boot(saved) {
   R.outputEncoding = T3.sRGBEncoding; R.shadowMap.enabled = true; R.shadowMap.type = T3.PCFSoftShadowMap; R.setClearColor(0, 0); el.prepend(R.domElement);
   const scene = new T3.Scene(), cam = new T3.PerspectiveCamera(30, 1, .5, 120), ctl = new T3.OrbitControls(cam, R.domElement);
   ctl.enableDamping = !calm; ctl.dampingFactor = .09; ctl.minDistance = 2.2; ctl.maxDistance = 58; ctl.screenSpacePanning = true;
-  scene.add(new T3.HemisphereLight(0xd8ecea, 0x142c2c, .42), cam);
+  scene.add(new T3.HemisphereLight(0xd8ecea, 0x142c2c, .34), cam);
   const light = (c, i, x, y, z) => { const l = new T3.DirectionalLight(c, i); l.position.set(x, y, z); cam.add(l, l.target); l.target.position.set(0, 0, -20); return l; };
-  const keyL = light(0xfff1e0, .84, -9, 13, 1); light(0xa9d8e8, .2, 14, 0, -6); const rim = light(0xd8fff6, .3, 6, 10, -44); rim.target.position.set(0, 0, -18);
-  keyL.castShadow = true; keyL.shadow.mapSize.set(2048, 2048); Object.assign(keyL.shadow.camera, { left: -11, right: 11, top: 12, bottom: -11, near: 1, far: 70 }); keyL.shadow.bias = -.0006; keyL.shadow.normalBias = .035; keyL.shadow.radius = 5;
+  const keyL = light(0xfff1e0, .98, -9, 13, 1); light(0xa9d8e8, .2, 14, 0, -6); const rim = light(0xd8fff6, .5, 6, 10, -44); rim.target.position.set(0, 0, -18);
+  keyL.castShadow = true; keyL.shadow.mapSize.set(2048, 2048); Object.assign(keyL.shadow.camera, { left: -11, right: 11, top: 12, bottom: -11, near: 1, far: 70 }); keyL.shadow.bias = -.0006; keyL.shadow.normalBias = .05; keyL.shadow.radius = 5;
 
   const HP = [0, 860.78, 48.42], V = a => new T3.Vector3(a[0], a[1], a[2]), Y = new T3.Vector3(0, 1, 0), ONE = new T3.Vector3(1, 1, 1), Qt = q => new T3.Quaternion(...q);
   const idBone = new T3.MeshBasicMaterial({ color: 0 }), boneMat = new T3.MeshStandardMaterial({ color: 0xd9c9aa, roughness: .62 }), cartMat = new T3.MeshStandardMaterial({ color: 0x9fb3ab, roughness: .5 }), steel = new T3.MeshStandardMaterial({ color: 0x20292b, roughness: .35, metalness: .6 }), chrome = new T3.MeshStandardMaterial({ color: 0xc9d2d2, roughness: .25, metalness: .7 });
@@ -29,6 +29,13 @@ async function boot(saved) {
   const shade = new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // только тень
   const prop = (g, m) => { const x = new T3.Mesh(g, m); x.castShadow = x.receiveShadow = true; x.userData.id = idBone; return x; };
   const cyl = (r, h, m, r2) => prop(new T3.CylinderGeometry(r2 || r, r, h, 32), m), box = (a, b, c, m) => prop(new T3.BoxGeometry(a / 100, b / 100, c / 100), m);
+  // рисунок мышечных пучков: объёмная ячеистая текстура, одна на всё; мелкие уровни сглаживает сама видеокарта
+  let fibT = null; const fibTex = () => { if (fibT) return fibT; const n = 64, C = 14, d = new Uint8Array(n * n * n * 2); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, J = Float32Array.from({ length: C * C * C * 3 }, rnd), V = Float32Array.from({ length: 512 }, rnd), sm = x => x * x * (3 - 2 * x);
+    for (let z = 0, o = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o += 2) { const X = x * C / n, Y = y * C / n, Z = z * C / n, a = X | 0, b = Y | 0, c = Z | 0; let p = 9, q = 9;
+      for (let k = c - 1; k < c + 2; k++) for (let j = b - 1; j < b + 2; j++) for (let i = a - 1; i < a + 2; i++) { const w = (((k + C) % C * C + (j + C) % C) * C + (i + C) % C) * 3, u = i + J[w] - X, v = j + J[w + 1] - Y, t = k + J[w + 2] - Z, r = u * u + v * v + t * t; if (r < p) { q = p; p = r; } else if (r < q) q = r; }
+      d[o] = 255 * Math.min(1, Math.pow(Math.min(1, (Math.sqrt(q) - Math.sqrt(p)) * 1.7), .55));
+      const U = x / 8, G = y / 8, H = z / 8, i = U | 0, j = G | 0, k = H | 0, f = sm(U - i), g = sm(G - j), h = sm(H - k), e = (i, j, k) => V[(k % 8 * 8 + j % 8) * 8 + i % 8], l = (a, b, t) => a + (b - a) * t; d[o + 1] = 255 * l(l(l(e(i, j, k), e(i + 1, j, k), f), l(e(i, j + 1, k), e(i + 1, j + 1, k), f), g), l(l(e(i, j, k + 1), e(i + 1, j, k + 1), f), l(e(i, j + 1, k + 1), e(i + 1, j + 1, k + 1), f), g), h); }
+    fibT = new T3.Data3DTexture(d, n, n, n); Object.assign(fibT, { format: T3.RGFormat, wrapS: T3.RepeatWrapping, wrapT: T3.RepeatWrapping, wrapR: T3.RepeatWrapping, minFilter: T3.LinearMipmapLinearFilter, magFilter: T3.LinearFilter, generateMipmaps: true, unpackAlignment: 1, needsUpdate: true }); return fibT; };
   const world = new T3.Group(); scene.add(world);
   const bar = new T3.Group(); { bar.add(cyl(.14, 21, chrome)); for (const s of [-1, 1]) for (const [r, w, x] of [[2.25, .42, 6.9], [2.25, .42, 7.4], [1.6, .3, 7.8]]) { const p = cyl(r, w, disc); p.position.y = s * x; bar.add(p); } bar.rotation.z = Math.PI / 2; world.add(bar); }
   const props = {  roll: cyl(.42, 4.6, pad) }; props.roll.rotation.z = Math.PI / 2; Object.entries(props).forEach(([k, p]) => { p.name = k; world.add(p); }); bar.name = 'bar';
@@ -65,7 +72,7 @@ async function boot(saved) {
     const attr = (a, c, nz) => new T3.BufferAttribute(a, c, nz), index = {};
     if (!M.views.mw) return { M, view, pos, unit, idx: n => index[n] || (index[n] = attr(view(n), 1)) };
     const w = view('mw'), SG = M.seg || 6, nv = w.length / SG, w0 = new Uint8Array(nv * 4), w1 = new Uint8Array(nv * 4); for (let i = 0; i < nv; i++) for (let a = 0; a < SG; a++) (a < 3 ? w0 : w1)[i * 4 + (a < 3 ? a : a - 3)] = w[i * SG + a];
-    const keep = { mo: attr(unit('mo'), 3), w0: attr(w0, 4, true), w1: attr(w1, 4, true), ma: attr(view('ma'), 4, true), mb: attr(view('mb'), 4), ms: attr(view('ms'), 1) }; // общее для обоих тел
+    const keep = { mo: attr(unit('mo'), 3), w0: attr(w0, 4, true), w1: attr(w1, 4, true), ma: attr(view('ma'), 4, true), mb: attr(view('mb'), 4), mq: attr(view('mq'), 4) }; // общее для обоих тел
     return { M, view, pos, unit, w, SG, keep, idx: n => index[n] || (index[n] = attr(view(n), 1)) };
   })().catch(e => { delete RAW[name]; throw e; }));
   // Кожа — прозрачный манекен на той половине тела, которая не работает, и на голове. Порядок костей: корпус, плечо, предплечье с кистью, бедро, голень, стопа, пальцы.
@@ -83,7 +90,7 @@ vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}vec4 gQ,gE
 void prep(){gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5]+w1.w*uR[6];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5]+w1.w*uD[6];float n=1./length(gQ);gQ*=n;gE*=n;}
 ` + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', `vec3 sp=position+normal*yt.y*max(uMass,0.)-bu*(1.-uBust);vec3 transformed=qr(gQ,sp)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz));float arm=smoothstep(.15,.6,w0.y+w0.z);float bk=smoothstep(6.,36.,length(bu));vH=uUp*step(1400.,yt.x);vB=uUp*bk*(1.-vH);
  vF=uUp>.5?max((1.-smoothstep(900.,1010.,yt.x))*(1.-step(.01,w0.y+w0.z))*uLegs,max(bk,smoothstep(1462.,1530.,yt.x))):max(smoothstep(985.,1090.,yt.x),arm);`).replace('#include <project_vertex>', '#include <project_vertex>\nif(vB>0.){vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+.22*vB,1.);gl_Position.z=q.z/q.w*gl_Position.w;}');
-    s.fragmentShader = 'varying float vF,vH,vB;uniform float uPre;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(uPre>.5&&vB>.001)discard;if(vF<(uPre>.5?.08+.84*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))):.01))discard;').replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.95,.66,.52);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),1.9);diffuseColor.a=(mix(.26,.32,vH)-vB*.1+fr*mix(.5,.42,vB))*vF;outgoingLight=max(outgoingLight,vec3(.20,.25,.23));\n#include <output_fragment>');
+    s.fragmentShader = 'varying float vF,vH,vB;uniform float uPre;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', 'if(uPre>.5&&vB>.001)discard;if(vF<(uPre>.5?.08+.84*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))):.01))discard;').replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.93,.60,.46);').replace('#include <output_fragment>', 'float nv=clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),fr=pow(nv,2.2),ed=pow(nv,5.)*smoothstep(.45,1.,max(vF,vB));diffuseColor.a=min(1.,(mix(.20,.27,vH)-vB*.05+fr*mix(.52,.42,vB)+ed*mix(.25,.1,vB)))*vF;outgoingLight=mix(max(outgoingLight,vec3(.15,.17,.155)),vec3(1.,.90,.80),(fr*.30+ed*.35)*smoothstep(.2,.9,vF));\n#include <output_fragment>');
   }; m.customProgramCacheKey = () => 'skin' + (pre ? 1 : 0); return m; };
   const dualQ = (X, un) => { let p0 = null; X.forEach((x, i) => { let q = x.q; const p = i == 2 || i > 3 ? p0 : X[0].q; if (p && q[0] * p[0] + q[1] * p[1] + q[2] * p[2] + q[3] * p[3] < 0) q = q.map(v => -v); p0 = q; const d = Kin.qm([...x.t, 0], q); un.uR.value[i].fromArray(q); un.uD.value[i].set(d[0] / 2, d[1] / 2, d[2] / 2, d[3] / 2); }); };
   async function build(name, sex) {
@@ -93,10 +100,10 @@ void prep(){gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5]
     const arr = v => new Float32Array(NM).fill(v), col = new Float32Array(NM * 3); MU.forEach((m, i) => new T3.Color(INFO[m.key] ? INFO[m.key].c : '#b9a99c').convertSRGBToLinear().toArray(col, i * 3));
     const mkTex = () => { const t = new T3.DataTexture(new Float32Array(K * N * 4), K, N, T3.RGBAFormat, T3.FloatType); t.magFilter = t.minFilter = T3.NearestFilter; return t; };
     const own = () => ({ uT: { value: mkTex() }, uR: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4(0, 0, 0, 1)) }, uD: { value: [0, 1, 2, 3, 4, 5, 6].map(() => new T3.Vector4()) }, uAct: { value: arr(0) }, uLen: { value: arr(.5) } }), UH = [own(), own()];
-    const U = { uMass: { value: .3 }, uVis: { value: arr(1) }, uSel: { value: arr(0) }, uCol: { value: col }, uMode: { value: 0 }, uBias: { value: Float32Array.from(MU, m => (cfg.bias[m.key] || 0) / 100) }, uHas: { value: Float32Array.from(MU, m => m.strands[1] ? 1 : 0) } };
-  const VS = `attribute vec3 mo,w0;attribute vec4 w1,ma,mb;attribute float ms;
+    const U = { uMass: { value: .3 }, uVis: { value: arr(1) }, uSel: { value: arr(0) }, uCol: { value: col }, uMode: { value: 0 }, uAO: { value: 1 }, uFib: { value: fibTex() }, uBias: { value: Float32Array.from(MU, m => (cfg.bias[m.key] || 0) / 100) }, uHas: { value: Float32Array.from(MU, m => m.strands[1] ? 1 : 0) } };
+  const VS = `attribute vec3 mo,w0;attribute vec4 w1,ma,mb;attribute vec4 mq;
 uniform sampler2D uT;uniform vec4 uR[7],uD[7];uniform float uMass,uPass,uAct[${NM}],uVis[${NM}],uHas[${NM}],uBias[${NM}];
-varying float vS,vA,vTn;varying float vM;varying float vTt;
+varying vec3 vQ;varying float vA,vTn,vO,vM;
 vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec4 gQ,gE;int gI;
 void prep(){gI=int(mb.w+.5);gQ=w0.x*uR[0]+w0.y*uR[1]+w0.z*uR[2]+w1.x*uR[3]+w1.y*uR[4]+w1.z*uR[5]+w1.w*uR[6];gE=w0.x*uD[0]+w0.y*uD[1]+w0.z*uD[2]+w1.x*uD[3]+w1.y*uD[4]+w1.z*uD[5]+w1.w*uD[6];float n=1./length(gQ);gQ*=n;gE*=n;}
@@ -106,27 +113,26 @@ vec3 flesh(vec3 p){vec4 o=vec4(0.,0.,0.,1.);float t=ma.z;
  float act=uAct[gI],belly=smoothstep(0.,.32,t)*smoothstep(1.,.62,t);
  float bulge=clamp(1./sqrt(max(o.a,.4))-1.,-.22,.42)*.8+act*.13*belly;
  p+=mo*(ma.x*63.75*uMass+ma.y*63.75*bulge*(1.+uMass));
- vS=ms*.02;vA=act;vTn=ma.w;vM=float(gI);vTt=t;
+ vQ=mq.xyz*.0625;vO=mq.w*.001;vA=act;vTn=ma.w;vM=float(gI);
  vec3 r=qr(gQ,p)+2.*(gQ.w*gE.xyz-gE.w*gQ.xyz+cross(gQ.xyz,gE.xyz))+o.xyz;${name == 'lower' ? '\n {float h=abs(uR[1].x);vec2 d=(r.yz-mix(vec2(925.,108.),vec2(958.,84.),smoothstep(.55,.75,h)))/34.;r.x-=17.*smoothstep(.3,.6,h)*exp(-dot(d,d))*smoothstep(-85.,-130.,r.x);} // провал сбоку в сгибе таза' : ''}
  return r;}
 `;
   const KILL = `{vec4 q=projectionMatrix*vec4(mvPosition.xy,mvPosition.z+uBias[gI],1.);gl_Position.z=q.z/q.w*gl_Position.w;}if(abs(uVis[gI]-(uPass>.5?.5:1.))>.1)gl_Position=vec4(2.,2.,2.,1.);`;
     const patch = (m, pass, frag, h) => { m.onBeforeCompile = s => { Object.assign(s.uniforms, U, UH[h], { uPass: { value: pass } }); s.vertexShader = VS + s.vertexShader.replace('#include <beginnormal_vertex>', 'prep();vec3 objectNormal=qr(gQ,normal);').replace('#include <begin_vertex>', (m.isMeshDepthMaterial || m.isMeshBasicMaterial ? 'prep();' : '') + 'vec3 transformed=flesh(position);').replace('#include <project_vertex>', '#include <project_vertex>\n' + (m.isMeshDepthMaterial ? KILL.replace('uBias[gI]', cfg.core == 'solid' ? `(gI==${IX.core}?-.3:0.)` : '0.') : KILL)); if (frag) s.fragmentShader = frag(s.fragmentShader); }; m.customProgramCacheKey = () => name + m.type + pass; return m; };
-  const FIB = `varying float vS,vA,vTn,vM,vTt;uniform float uMode,uLen[${NM}],uSel[${NM}],uMass;uniform vec3 uCol[${NM}];
-float h1(float n){return fract(sin(n*127.1)*43758.5453);}
-float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h1(i),h1(i+1.),f);}
-float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.22)*.42*(1.-smoothstep(1.5,4.,w))+n1(s*.62+9.)*.34*(1.-smoothstep(.55,1.5,w))+n1(s*1.7+31.)*.24*(1.-smoothstep(.2,.55,w));}
+  // vQ — место волокна в поперечном сечении мышцы: оно одно на всю длину волокна, поэтому рисунок идёт вдоль мышцы. uFib: r — пучки с тёмными бороздами, g — мягкий шум
+  const FIB = `varying vec3 vQ;varying float vA,vTn,vO,vM;uniform highp sampler3D uFib;uniform float uMode,uAO,uLen[${NM}],uSel[${NM}],uMass;uniform vec3 uCol[${NM}];
+vec2 fib(){float a=texture(uFib,vQ*.0135).r,b=texture(uFib,vQ*.047+.37).r;return vec2(a*.62+b*.38,a);}
 `;
-  const muscleMat = h => patch(new T3.MeshStandardMaterial({ roughness: .68, side: T3.DoubleSide }), 0, f => FIB + f.replace('#include <color_fragment>', `
- int id=int(vM+.5);float fb=fib();vec3 clay=vec3(.50,.415,.355),c;float glow=0.;
- if(uMode<.5){float a=smoothstep(.04,1.,vA);c=mix(clay,vec3(.86,.36,.26),smoothstep(0.,.32,a));c=mix(c,vec3(.80,.055,.025),smoothstep(.25,.8,a));glow=a*a*.34;}
- else if(uMode<1.5){float l=uLen[id];if(l<0.)c=clay*.8;else c=l<.5?mix(vec3(.80,.06,.03),clay,smoothstep(.04,.5,l)):mix(clay,vec3(.03,.22,.80),smoothstep(.5,.96,l));}
+  const muscleMat = h => patch(new T3.MeshStandardMaterial({ roughness: .5, side: T3.DoubleSide }), 0, f => FIB + f.replace('#include <color_fragment>', `
+ int id=int(vM+.5);vec2 f2=fib();float fb=f2.x,big=texture(uFib,vQ*.006+.11).g;vec3 rest=vec3(.40,.222,.178),c;float glow=0.;
+ if(uMode<.5){float a=smoothstep(.04,1.,vA);c=mix(rest,vec3(.70,.20,.135),smoothstep(0.,.36,a));c=mix(c,vec3(.74,.035,.018),smoothstep(.28,.82,a));glow=a*a*.09;}
+ else if(uMode<1.5){float l=uLen[id];if(l<0.)c=rest*.8;else c=l<.5?mix(vec3(.80,.05,.025),rest,smoothstep(.04,.5,l)):mix(rest,vec3(.03,.22,.80),smoothstep(.5,.96,l));}
  else c=uCol[id];
- float tn=smoothstep(.35,.85,vTn);c=mix(c,mix(vec3(.80,.74,.64),c,.22),tn*.85);
- c*=mix(.58,1.2,fb)*mix(1.,.94,tn);c=mix(c,c*.32,step(.5,-uSel[id]));glow*=step(-.5,uSel[id]);
- diffuseColor.rgb=c;`).replace('#include <normal_fragment_maps>', `
- {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp);float h=fb*(1.-tn*.7)*(.016+.02*uMass);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2);normal=normalize(abs(dt)*normal-g);}`)
-    .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=vec3(1.,.13,.04)*glow+vec3(.10,.09,.07)*max(uSel[id],0.);'), h);
+ float tn=smoothstep(.35,.85,vTn),ao=mix(1.,vO,uAO);c=mix(c,mix(vec3(.80,.72,.60),c,.16),tn*.9);
+ c*=mix(mix(.66,1.14,fb),mix(.9,1.05,fb),tn)*mix(.9,1.1,big);c*=mix(vec3(.24,.14,.14),vec3(1.),smoothstep(.05,.95,ao));c=mix(c,c*.32,step(.5,-uSel[id]));glow*=step(-.5,uSel[id])*(.35+.65*ao);
+ diffuseColor.rgb=c;`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor=mix(.60,.44,fb)+.1*tn;').replace('#include <normal_fragment_maps>', `
+ {vec3 sp=-vViewPosition,dx=dFdx(sp),dy=dFdy(sp);float h=mix(f2.y,fb,.25)*(1.-tn*.75)*(.008+.010*uMass);vec3 r1=cross(dy,normal),r2=cross(normal,dx);float dt=dot(dx,r1);vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2)*smoothstep(.04,.45,abs(dot(normalize(vViewPosition),normal)));normal=normalize(abs(dt)*normal-g);vec3 vd=normalize(vViewPosition);float fc=dot(normal,vd);if(fc<.25){vec3 gn=normalize(cross(dx,dy));gn*=sign(dot(gn,vd));normal=normalize(mix(normal,gn,smoothstep(.25,-.05,fc))+vd*.1);}}`)
+    .replace('#include <emissivemap_fragment>', 'float rm=pow(clamp(1.-abs(dot(normalize(vViewPosition),normal)),0.,1.),3.);totalEmissiveRadiance+=vec3(1.,.13,.04)*glow+(c*.55+vec3(.03,.05,.05))*rm*ao+vec3(.10,.09,.07)*max(uSel[id],0.);').replace('#include <aomap_fragment>', 'reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(min(.16,dot(reflectedLight.directDiffuse,vec3(.5)))))*ao;reflectedLight.indirectDiffuse*=ao;'), h);
   const ghostMat = h => patch(new T3.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: .8 }), 1, f => FIB + f.replace('#include <color_fragment>', 'diffuseColor.rgb=vec3(.55,.72,.70);').replace('#include <output_fragment>', 'float fr=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.2);diffuseColor.a=.05+fr*.42;\n#include <output_fragment>'), h);
   const depthMat = h => patch(new T3.MeshDepthMaterial({ depthPacking: T3.RGBADepthPacking, side: T3.DoubleSide }), 0, null, h);
   const idMat = h => patch(new T3.MeshBasicMaterial({ side: T3.DoubleSide }), 0, f => 'varying float vM;\n' + f.replace('#include <output_fragment>', 'gl_FragColor=vec4((vM+1.)/255.,0.,0.,1.);'), h);
@@ -182,6 +188,8 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     }
     X = A.XX[0]; A.group.rotation.x = st.root.lean * Kin.D; A.group.position.set(0, st.root.y / 100, st.root.z / 100);
     const fx = S.mode == 'free' ? effort(st) : null; bar.visible = false; for (const k in props) { props[k].visible = false; }
+    // рука вверху: лопатка разворачивается, и подостная с круглыми выходят из-под широчайшей — слои широчайшей и трапеции поднимаются
+    if (A.name == 'upper') { const up = Math.max(...st.P.map(p => p.el || 0)), k = clamp((up - 85) / 55, 0, 1), b = A.cfg.bias; for (const m of ['lat', 'trapU', 'trapM', 'trapL']) A.U.uBias.value[A.IX[m]] = (b[m] + 11 * k * k * (3 - 2 * k)) / 100; }
     A.fit.begin(st, A.XX, [0, 1].map(h => A.UH[h].uT.value.image.data), u); A.gear(st, X, fx); legs(st); A.skins.forEach(s => s.u.uBust.value = A.bust(st)); if (A.skinSeg) A.skins.forEach((s, h) => dualQ(A.skinSeg(h), s.u));
     arrow.visible = !!fx && S.F.kg + (fx.stance ? 1 : 0) > 0;
     if (arrow.visible) { const L = A.cfg.arm / 100, d = qrot(rq, fx.dirT), p = app(rootX(st.root), fx.pt).map(v => v / 100), a = fx.sign > 0 ? add(p, mul(d, .55)) : add(p, mul(d, -L - .05)); arrow.position.set(...a); arrow.quaternion.setFromUnitVectors(Y, V(d)); shaft.scale.y = L - .5; shaft.position.y = (L - .5) / 2; head.position.y = L - .25; A.tip = (fx.sign > 0 ? add(p, mul(d, .95 + L)) : add(p, mul(d, -L - .75))).map(v => v * 100); A.fx = fx; }
@@ -298,9 +306,9 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
   const buildNear = () => { near = null; seg('near', Object.fromEntries(Object.entries(A.cfg.near).map(([k, v]) => [k, v[0]])), k => { if (near == k) { near = null; press('near', ''); setView(vw || 'back34'); } else look(k); }); };
   seg('color', { work: 'Работа', length: 'Длина', anat: 'Анатомия' }, k => { S.color = k; paint(); });
   seg('layer', { all: 'Все слои', deep: 'Глубокие', bone: 'Скелет' }, k => { S.layer = k; S.hide = []; S.sel = null; card(); paint(); });
-  const KEY = { work: ['отдыхает', 'работает', 'linear-gradient(90deg,#cbbfb3,#e8907d,#e8391f)'], length: ['укорочена', 'растянута', 'linear-gradient(90deg,#e8391f,#cbbfb3,#3b78e8)'], anat: ['', '', 'none'] };
+  const KEY = { work: ['отдыхает', 'работает', 'linear-gradient(90deg,#b18d7e,#d9695a,#ec2a1c)'], length: ['укорочена', 'растянута', 'linear-gradient(90deg,#ec2a1c,#b18d7e,#3b78e8)'], anat: ['', '', 'none'] };
   function paint() {
-    const U = A.U, OUT = A.cfg.outer; press('color', S.color); press('layer', S.sel ? '' : S.layer); U.uMode.value = { work: 0, length: 1, anat: 2 }[S.color];
+    const U = A.U, OUT = A.cfg.outer; press('color', S.color); press('layer', S.sel ? '' : S.layer); U.uMode.value = { work: 0, length: 1, anat: 2 }[S.color]; U.uAO.value = S.layer == 'deep' || S.sel || S.hide.length ? .4 : 1;
     $('k0').textContent = KEY[S.color][0]; $('k1').textContent = KEY[S.color][1]; $('key').querySelector('b').style.background = KEY[S.color][2]; $('key').hidden = S.color == 'anat';
     A.MU.forEach((m, i) => {
       let v = 1; if (S.layer == 'deep' && OUT.includes(m.key)) v = 0; if (S.layer == 'bone') v = 0; if (S.hide.includes(m.key)) v = 0;
@@ -349,7 +357,7 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     $('free').innerHTML = `<p style="margin:16px 0 0;font-size:15px">${A.cfg.help}</p>${A.cfg.quick ? `<div id="quick" class="seg" role="group" aria-label="Как двигать">${Object.entries(A.cfg.quick).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join('')}</div>` : ''}<label for="f_load">Куда направлено усилие<select id="f_load">${Object.entries(A.cfg.loads).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><div class="two">` + sld(['fe', 'Усилие по высоте', -90, 90, '°', 'вниз', 'вверх']) + sld(['fa', 'Усилие по кругу', -180, 180, '°', '', '']) + sld(SL.at(-1)) + `</div><label class="chk"><input type="checkbox" id="fol"> Стрелка поворачивается вместе с ${A.cfg.limb}</label><h3>Поза</h3><div class="two">` + SL.slice(0, -1).map(sld).join('') + `</div><div class="act"><button id="reset">Сбросить позу</button><button id="undo">Отменить</button></div>`;
     for (const [k] of SL) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { hook(k); S.F[k] = +i.value; if (k == 'ab' || k == 'hr') S.F.inv = 0; if (A.flat && ['hf', 'kf', 'lean'].includes(k)) A.flat(S.F); syncFree(k != 'kg'); }; }
     for (const k of ['fe', 'fa']) { const i = $('f_' + k); i.onpointerdown = save; i.onchange = () => setTimeout(keepIn, 60); i.oninput = () => { const e = +$('f_fe').value * Kin.D, a = +$('f_fa').value * Kin.D; setOwn([-Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)]); syncFree(); i.focus(); }; }
-    $('f_load').onchange = e => { save(); const F = S.F, k = e.target.value; if (k == 'own') setOwn(qrot(rootX(cur.root).q, A.fx ? A.fx.dirT : [0, 1, 0])); else { F.load = k; if (k == 'auto') F.at = A.held('kW'); const p = A.preset && A.preset(k); if (p) Object.assign(F, p); if (A.flat && !p) A.flat(F); } tail = null; syncFree(); if (A.preset) setView(vw || 'side'); };
+    $('f_load').onchange = e => { save(); const F = S.F, k = e.target.value; if (k == 'own') setOwn(qrot(rootX(cur.root).q, A.fx ? A.fx.dirT : [0, 1, 0])); else { toLoad(F, k); if (k == 'auto') F.at = A.held('kW'); const p = A.preset && A.preset(k); if (p) Object.assign(F, p); if (A.flat && !p) A.flat(F); } tail = null; syncFree(); if (A.preset) setView(vw || 'side'); };
     if (A.cfg.quick) $('quick').onclick = e => { const b = e.target.closest('button'); if (b) { $('f_load').value = b.dataset.m; $('f_load').onchange({ target: $('f_load') }); } };
     $('fol').onchange = e => { save(); S.F.fol = e.target.checked; if (S.F.load == 'own') setOwn(S.F.dir); syncFree(); };
     $('reset').onclick = () => { save(); Object.assign(S.F, A.cfg.rest, A.preset && A.preset(S.F.load), { dt: A.cfg.free.dt.slice(), at: A.cfg.free.at }); if (A.flat) A.flat(S.F); tail = null; syncFree(); };
@@ -362,8 +370,10 @@ float fib(){float s=vS+n1(vTt*7.+floor(vS*.12)*3.)*1.6,w=fwidth(s);return n1(s*.
     for (const [k, , , , u] of SL) { $('f_' + k).value = S.F[k]; $('o_' + k).textContent = u == '%' ? Math.round(S.F[k] * 100) + '%' : Math.round(S.F[k]) + u; } $('f_load').value = S.F.load; if (A.cfg.quick) press('quick', S.F.load); $('fol').checked = S.F.fol; calc = dirty = true;
   }
   function syncDir() { const d = qrot(rootX(cur.root).q, A.fx.dirT), e = Math.asin(clamp(d[1], -1, 1)) / Kin.D, flatD = Math.hypot(d[0], d[2]), a = flatD < .05 ? +$('f_fa').value : Math.atan2(-d[0], d[2]) / Kin.D; if (document.activeElement != $('f_fe')) $('f_fe').value = e; if (document.activeElement != $('f_fa')) $('f_fa').value = a; $('o_fe').textContent = Math.round(e) + '°'; $('o_fa').textContent = flatD < .05 ? '—' : AZ(a); }
+  // вес по умолчанию зависит от снаряда; если его уже меняли руками, он не трогается
+  const toLoad = (F, k) => { if (A.kg0 && F.kg == A.kg0(F.load)) F.kg = A.kg0(k); F.load = k; };
   function setMode(m) {
-    if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = A.held('kW'); F.inv = 0; F.load = A.enter(A.E); if (A.flat) A.flat(F); }
+    if (m == 'free' && S.mode == 'ex' && A.E) { const F = S.F, st = poseAt(S.p), q = { ...st.P[0], lean: st.root.lean }; for (const [k, , a, b, u] of SL) if (k in q && k != 'kg') F[k] = +clamp(q[k], a, b).toFixed(u == '%' ? 2 : 1); const a = A.rig.solve(A.path[Math.min(NS - 3, Math.round(S.p * NS))].P[0]), b = A.rig.solve(A.path[Math.min(NS, Math.round(S.p * NS) + 3)].P[0]), d = sub(A.endPt(b), A.endPt(a)); if (len(d) > 4) F.dt = norm(d); F.at = A.held('kW'); F.inv = 0; toLoad(F, A.enter(A.E)); if (A.flat) A.flat(F); }
     const was = S.mode; S.mode = m; press('mode', m); $('ex').hidden = m != 'ex'; $('free').hidden = m == 'ex'; $('play').hidden = m != 'ex'; $('kE').hidden = $('kW').hidden = $('kF').hidden = m == 'ex'; mark();
     tail = null; syncFree(); buildList(); if (was != m && vw && !near) setView(vw); dirty = true; if (m == 'free') setTimeout(keepIn, 900);
   }

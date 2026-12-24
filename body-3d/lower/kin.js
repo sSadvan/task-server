@@ -107,8 +107,10 @@ function Rig(M) {
   const byMuscle = (L, f) => M.muscles.map(m => { const [a, n] = m.strands; if (!n) return 0; let s = 0; for (let j = a; j < a + n; j++) s += f ? f(L[j], j) : L[j]; return s / n; });
 
   // --- оценка работы мышц в произвольной позе: плечо силы = −dL/dq, минимум Σa² ---
-  const PCSA = { gmaxU: 19, gmaxL: 25, gmed: 38, gmin: 11, tfl: 4, rotat: 12, bicL: 12, bicS: 5, semt: 5, semm: 19, recF: 14, vasL: 36, vasM: 22, vasI: 17, addM: 21, addL: 12, pect: 4, grac: 2.5, sart: 2, ilps: 22, gasM: 21, gasL: 10, sol: 55, tibA: 11, exts: 8, per: 15, tibP: 24, popl: 0 };
+  // сила подобрана так, чтобы суставы при полном усилии давали столько же, сколько здоровые мужчины на динамометре: подошвенное сгибание ≈150 Н·м, колено ≈215/150, отведение бедра ≈170
+  const PCSA = { gmaxU: 19, gmaxL: 25, gmed: 38, gmin: 11, tfl: 4, rotat: 12, bicL: 9, bicS: 4, semt: 4, semm: 14, recF: 14, vasL: 36, vasM: 22, vasI: 17, addM: 14, addL: 8, pect: 3, grac: 2.5, sart: 2, ilps: 22, gasM: 19, gasL: 9, sol: 22, tibA: 11, exts: 8, per: 15, tibP: 24, popl: 0 };
   const ARM = { recF: -.032, vasL: -.032, vasM: -.032, vasI: -.032, bicL: .024, bicS: .024, semt: .026, semm: .024, grac: .024, sart: .015, gasM: .014, gasL: .014, tfl: 0 }; // м, + сгибание
+  const CALF = new Set(['sol', 'gasM', 'gasL', 'tibP', 'per']); // на верхней точке подъёма икры укорочены и слабее вдвое
   const sole = X => app(X[4], mul(add(J.HE, J.BA), .5));
   // F: {f сила (Н) в системе таза, at 'knee'|'shin'|'sole'|'ball' или t — точка опоры между пяткой (0) и носком (1), g тяжесть}
   function activations(P, F) {
@@ -121,7 +123,7 @@ function Rig(M) {
       // у колена плечо силы не меньше анатомического: надколенник и мыщелки работают как блок
       if (k == 3) mm.forEach((m, i) => { const r = ARM[m.key]; if (r === 0) dl[i] = 0; else if (r) dl[i] = r < 0 ? Math.min(dl[i], r) : Math.max(dl[i], r); });
       if (k < 3) { const e = [e1, e2, ax][k], q = Math.sin(clamp(P.hf, 0, 110) * D) * -e[1]; mm.forEach((m, i) => { const r = { gmaxL: .045, gmaxU: .035 }[m.key]; if (r) dl[i] += r * q; const o = { tfl: -.05, gmed: -.015, gmin: -.012 }[m.key]; if (o) dl[i] += o * e[0]; }); } // в согнутом бедре большая ягодичная ещё и разводит колени
-      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 75 * (M.str || 1) * dl[i] * SC[k])); b.push(-(dot(F.f, w[0]) + arm + dot(F.g, w[1]) * 7.5 * bw * 9.81 + dot(F.g, w[2]) * 4.6 * bw * 9.81) * SC[k]);
+      A.push(mm.map((m, i) => (PCSA[m.key] || 0) * 75 * (M.str || 1) * (CALF.has(m.key) ? 1 - .5 * sst(-P.df, 5, 42) : 1) * dl[i] * SC[k])); b.push(-(dot(F.f, w[0]) + arm + dot(F.g, w[1]) * 7.5 * bw * 9.81 + dot(F.g, w[2]) * 4.6 * bw * 9.81) * SC[k]);
      
     });
     const a = new Float64Array(n), W = .02, H = [], c = [];
